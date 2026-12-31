@@ -28,7 +28,7 @@ interface PinStore {
  * Prywatne serwery SUPLA maja certyfikaty wlasne, wiec taki klucz jest zapamietywany przy pierwszym polaczeniu, a kazda pozniejsza
  * zmiana zatrzymuje polaczenie do czasu decyzji uzytkownika. Sprawdzenie nastepuje przed wyslaniem jakichkolwiek danych.
  */
-class TlsConnector(private val pins: PinStore, private val port: Int = 2016) : Connector {
+class TlsConnector(private val pins: PinStore, private val port: Int = 2016, private val readTimeout: Int = 0) : Connector {
     override fun open(host: String): Connection {
         val raw = Socket()
         try {
@@ -45,7 +45,7 @@ class TlsConnector(private val pins: PinStore, private val port: Int = 2016) : C
             val tls = ctx.socketFactory.createSocket(raw, host, port, true) as SSLSocket
             tls.startHandshake()
             verify(host, tls, chain[0] ?: throw SSLException("serwer nie podał certyfikatu"))
-            tls.soTimeout = 0
+            tls.soTimeout = readTimeout
             return object : Connection {
                 override val input: InputStream = tls.inputStream
                 override val output: OutputStream = tls.outputStream

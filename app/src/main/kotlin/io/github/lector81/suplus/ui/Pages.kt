@@ -27,10 +27,10 @@ internal fun pagesOf(ui: UiState): List<BoxPage> = listOf(HOME_PAGE) +
     if (ui.settings.byLocation) roomsOf(ui.channels, ui.settings.hidden).map { BoxPage("r${it.id}", it.name, Tab.ROOM, it.id) }
     else visibleTabs(ui.channels, ui.settings.hidden).filter { it != Tab.HOME && it != Tab.PANEL }.sorted().map { BoxPage(it.name, it.title, it) }
 
-/** null = karta bez boksow: ustawienia, sceny i grupy. */
+/** null = karta bez boksow: ustawienia, sceny, grupy, kamery i pompa. */
 internal fun pageOf(ui: UiState, tab: Tab, room: Int): BoxPage? = when (tab) {
     Tab.HOME -> HOME_PAGE
-    Tab.PANEL, Tab.SCENES, Tab.GROUPS -> null
+    Tab.PANEL, Tab.SCENES, Tab.GROUPS, Tab.CAMERAS, Tab.PUMP -> null
     else -> pagesOf(ui).firstOrNull { it.tab == tab && it.room == room }
 }
 

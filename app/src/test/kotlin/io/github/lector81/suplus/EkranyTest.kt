@@ -105,6 +105,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDateTime
+import androidx.compose.ui.graphics.asImageBitmap
+import io.github.lector81.suplus.core.NibeReg
+import io.github.lector81.suplus.core.PumpLink
+import io.github.lector81.suplus.core.PumpState
 import java.time.ZoneId
 
 /** Rysuje ekrany z przykladowymi kanalami (te same co w SupLans) do docs/ i sprawdza, co wysylaja przyciski. */
@@ -165,6 +169,7 @@ class EkranyTest {
     private val views = viewsOf(raw, emptySet(), mapOf(22 to Reading(8.5.toRawBits(), at)))
     private val sent = ArrayList<String>()
     private var changed: Settings? = null
+    private var filmed: String? = null
     private val actions = object : Actions {
         override fun send(op: Op, id: Int, param: Int) { sent += "$op $id $param" }
         override fun change(f: (Settings) -> Settings) { changed = f(Settings(chargeSocket = 19)) }
@@ -179,6 +184,9 @@ class EkranyTest {
         override fun group(op: Op, id: Int, param: Int) { sent += "grupa $op $id $param" }
         override fun scene(id: Int, run: Boolean) { sent += "scena $id $run" }
         override fun history(id: Int?) = Unit
+        override fun cameras(what: String?) { filmed = what }
+        override fun trustConsole() { sent += "konsola" }
+        override fun pump(r: io.github.lector81.suplus.core.NibeReg, raw: Int) { sent += "pompa $r $raw" }
         override fun chart(what: Pair<io.github.lector81.suplus.core.CounterRef, ChartKey>?) { viewed = what?.second }
         override fun keepLook() { sent += "zapamietaj" }
         override fun undoLook() { sent += "cofnij" }
@@ -1904,4 +1912,106 @@ class EkranyTest {
         shot("pasek-6")
     }
 
+    // ---- kamery i pompa ciepla ----
+    private fun picture(top: Int, bottom: Int) = android.graphics.Bitmap.createBitmap(320, 180, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+        val p = android.graphics.Paint()
+        android.graphics.Canvas(b).apply { drawColor(top); p.color = bottom; drawRect(0f, 100f, 320f, 180f, p) }
+    }.asImageBitmap()
+
+    private val withCameras = state.copy(
+        settings = state.settings.copy(camHost = "192.168.1.1", camKey = "klucz", pumpHost = "192.168.1.50"),
+        cameras = state.now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli().let { t ->
+            CamerasState(
+                listOf(Camera("a", "Podjazd", true), Camera("b", "Ogród", true), Camera("c", "Wejście", false)),
+                mapOf("a" to Shot(picture(0xFF6E8CA0.toInt(), 0xFF55606A.toInt()), t), "b" to Shot(picture(0xFF8FB3C9.toInt(), 0xFF4E6B45.toInt()), t - 95_000)),
+            )
+        },
+        pump = PumpState(
+            PumpLink.OK, "F1155-16",
+            mapOf(
+                NibeReg.PRIORITY to 30, NibeReg.ALARM to 0, NibeReg.OUTDOOR to -24, NibeReg.ROOM to 214, NibeReg.HOT_WATER_TOP to 502, NibeReg.HOT_WATER_LOAD to 467, NibeReg.SUPPLY to 342,
+                NibeReg.CALCULATED_SUPPLY to 350, NibeReg.RETURN to 291, NibeReg.DEGREE_MINUTES to -1840, NibeReg.COMPRESSOR to 480, NibeReg.HEATER to 0, NibeReg.HEAT_OFFSET to 0, NibeReg.HOT_WATER_MODE to 1, NibeReg.LUX to 0,
+            ),
+        ),
+    )
+
+    @Test
+    fun kamery() {
+        show(withCameras, Tab.CAMERAS)
+        rule.waitForIdle()
+        assertEquals("", filmed)
+        rule.onNodeWithText("sprzed 95 s").assertIsDisplayed()
+        rule.onNodeWithText("offline").assertIsDisplayed()
+        shot("ekran-kamery")
+        rule.onNodeWithContentDescription("Kamera Podjazd").performClick()
+        rule.waitForIdle()
+        assertEquals("a", filmed)
+        rule.onNodeWithText("Zamknij").assertIsDisplayed()
+        shot("okno-kamery")
+        rule.onNodeWithText("Zamknij").performClick()
+        rule.waitForIdle()
+        assertEquals("", filmed)
+    }
+
+    @Test
+    fun kameryPrzygaszone() {
+        show(withCameras.copy(asleep = true), Tab.CAMERAS)
+        rule.waitForIdle()
+        assertEquals(null, filmed)
+    }
+
+    @Test
+    fun obcyCertyfikatKonsoli() {
+        show(withCameras.copy(cameras = CamerasState(error = "Certyfikat konsoli zmienił się.", changed = true)), Tab.CAMERAS)
+        rule.onNodeWithText("Zaufaj nowemu certyfikatowi").performClick()
+        assertEquals(listOf("konsola"), sent)
+    }
+
+    @Test
+    fun pompaCiepla() {
+        show(withCameras, Tab.PUMP)
+        rule.onNodeWithText("Ogrzewa dom").assertIsDisplayed()
+        rule.onNodeWithText("34,2°").assertIsDisplayed()
+        shot("ekran-pompa")
+        rule.onNodeWithText("+").performClick()
+        rule.onNodeWithText("+").performClick()
+        assertEquals(emptyList<String>(), sent)                                 // samo klikanie niczego nie wysyla
+        rule.onNodeWithText("Ustaw +2").performClick()
+        rule.onNodeWithText("Jednorazowo").performScrollTo().performClick()
+        rule.onNodeWithText("Normalny").performClick()                           // juz ustawiony
+        assertEquals(listOf("pompa HEAT_OFFSET 2", "pompa LUX 4"), sent)
+    }
+
+    @Test
+    fun pompaMilczy() {
+        show(withCameras.copy(pump = withCameras.pump.copy(link = PumpLink.SILENT, error = "Bramka albo pompa nie odpowiada.")), Tab.PUMP)
+        rule.onNodeWithText("Brak odpowiedzi").assertIsDisplayed()
+        rule.onNodeWithText("34,2°").assertDoesNotExist()                        // starych temperatur nie pokazujemy jako obecnych
+        rule.onNodeWithText("Jednorazowo").performScrollTo().performClick()
+        assertEquals(emptyList<String>(), sent)
+    }
+
+    @Test
+    fun bezIntegracji() {
+        show()
+        rule.onNodeWithText("Kamery").assertDoesNotExist()
+        rule.onNodeWithText("Pompa ciepła").assertDoesNotExist()
+    }
+
+    @Test
+    fun ustawieniaIntegracji() {
+        val ui = live(state, Tab.PANEL, Page.CAMERAS)
+        shot("panel-kamery")
+        rule.onNodeWithText("Zapisz").performClick()
+        rule.onNodeWithText("Wpisz adres konsoli, np. 192.168.1.1.").assertIsDisplayed()
+        rule.onAllNodes(hasSetTextAction())[0].performTextInput("192.168.1.1")
+        rule.onAllNodes(hasSetTextAction())[1].performTextInput("klucz")
+        rule.onNodeWithText("Zapisz").performClick()
+        assertEquals("192.168.1.1" to "klucz", ui().settings.let { it.camHost to it.camKey })
+        rule.onNodeWithText("Pompa NIBE").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("192.168.1.50")
+        rule.onNodeWithText("Zapisz").performClick()
+        assertEquals("192.168.1.50", ui().settings.pumpHost)
+        shot("panel-pompa")
+    }
 }

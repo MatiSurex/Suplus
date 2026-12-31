@@ -44,6 +44,28 @@ na jednym, dużym ekranie: na ścianie, na biurku albo na starym tablecie z szuf
 <tr><td><img src="docs/ekran-czujniki-kafelki.png" alt="Czujniki i liczniki"></td><td><img src="docs/okno-licznika.png" alt="Gniazdko z licznikiem"></td></tr>
 </table>
 
+### Kamery UniFi Protect i pompa ciepła NIBE
+
+Oba dodatki działają w sieci domowej, bez chmury i bez Home Assistant. Włączysz je w **Integracje**, a na pasku pojawią się nowe zakładki.
+
+- **Kamery:** podgląd wszystkich kamer z konsoli UniFi (UDM, UNVR, Cloud Key) i jedna kamera z bliska. To kolejne zdjęcia, a nie płynny film. Potrzebny jest adres konsoli i klucz API z jej ustawień (Integrations).
+- **Pompa ciepła:** temperatury, praca sprężarki i grzałki, alarmy, przesunięcie krzywej albo temperatura w domu, tryb i dogrzanie ciepłej wody. Potrzebna jest pompa z obsługą MODBUS40 i bramka ESP32 z [esphome-nibe](https://github.com/elupus/esphome-nibe).
+
+W konfiguracji bramki dopisz adres tabletu do listy `source` i ustaw tabletowi stały adres w routerze:
+
+```yaml
+nibegw:
+  udp:
+    source:
+      - 192.168.1.60   # tablet z Suplusem
+  acknowledge:
+    - MODBUS40
+```
+
+<table>
+<tr><td><img src="docs/ekran-kamery.png" alt="Kamery UniFi Protect"></td><td><img src="docs/ekran-pompa.png" alt="Pompa ciepła NIBE"></td></tr>
+</table>
+
 ### Wykresy
 
 Przytrzymaj kafelek i wybierz **Wykres**. Zakresy: 24 godziny, 7, 30 i 90 dni oraz rok, a strzałki przechodzą do wcześniejszych okresów. Dane pochodzą z historii w SUPLA Cloud.
@@ -161,6 +183,8 @@ Kod działa raz i tylko wtedy, gdy okno z nim jest otwarte. Dla kolejnego tablet
 - Kamera jest domyślnie wyłączona. Po włączeniu działa tylko przy przygaszonym ekranie i 10 s przed przygaszeniem, żeby wykryć ruch. Obraz nie jest zapisywany ani wysyłany.
 - Zużycie liczników, dane do wykresów i własne ikony panel pobiera z SUPLA Cloud, z dostępem do odczytu, o który prosi serwer SUPLA. Nie zapisuje go i nie potrzebuje do tego hasła konta.
 - Kopia wyglądu nie zawiera konta, haseł ani adresu serwera. Na drugie urządzenie idzie bezpośrednio przez sieć domową, a kod działa raz.
+- Klucz API konsoli UniFi i adres bramki pompy zostają na tablecie. Certyfikat konsoli jest zapamiętywany przy pierwszym połączeniu, a po jego zmianie klucz nie jest wysyłany, dopóki tego nie potwierdzisz.
+- Bramka pompy nie ma hasła ani szyfrowania. Lista `source` w ESPHome decyduje, kto może nią sterować, więc nie zostawiaj jej pustej.
 - Pogoda jest pobierana tylko po wybraniu miasta. Serwis Open-Meteo dostaje nazwę i położenie miasta, bez danych konta i kanałów.
 - Ustawienia nie są chronione hasłem: kto ma dostęp do tabletu, może je zmienić.
 

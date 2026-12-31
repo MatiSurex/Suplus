@@ -32,6 +32,11 @@ data class Settings(
     val email: String = "",
     val setupDone: Boolean = false,                          // aplikacja polaczyla sie juz kiedys z SUPLA
 
+    // urzadzenia spoza SUPLA, w sieci domowej
+    val camHost: String = "",                                // konsola UniFi Protect, takze z portem
+    val camKey: String = "",                                 // klucz jej lokalnego API
+    val pumpHost: String = "",                               // bramka NibeGW pompy ciepla
+
     // kanaly
     val favourites: List<Int> = emptyList(),                 // ekran glowny w kolejnosci; pusta lista = wybor automatyczny
     val homeScenes: List<Int> = emptyList(),                 // sceny i grupy na ekranie glownym
@@ -144,6 +149,8 @@ data class Settings(
         }
     }
 
+    val hasCameras get() = camHost.isNotEmpty() && camKey.isNotEmpty()
+    val hasPump get() = pumpHost.isNotEmpty()
     val configured get() = server.isNotEmpty() && email.isNotEmpty()
 }
 
@@ -167,6 +174,9 @@ class SettingsStore(context: Context) : PinStore {
         prefs.edit {
             putString("server", s.server)
             putString("email", s.email)
+            putString("camh", s.camHost)
+            putString("camk", s.camKey)
+            putString("pumph", s.pumpHost)
             putBoolean("setup", s.setupDone)
             putString("fav", s.favourites.joinToString(","))
             putString("fsc", s.homeScenes.joinToString(","))
@@ -265,6 +275,11 @@ class SettingsStore(context: Context) : PinStore {
         get() = prefs.getString("nmem", "") ?: ""
         set(v) = prefs.edit { putString("nmem", v) }
 
+    /** Alarm pompy ciepla, o ktorym panel juz powiedzial; 0 = brak. */
+    var pumpAlarm: Int
+        get() = prefs.getInt("palarm", 0)
+        set(v) = prefs.edit { putInt("palarm", v) }
+
     /** Od kiedy kanaly sa offline (Offline.save). */
     var offline: String
         get() = prefs.getString("offline", "") ?: ""
@@ -298,6 +313,9 @@ class SettingsStore(context: Context) : PinStore {
         return Settings(
             server = prefs.getString("server", "") ?: "",
             email = prefs.getString("email", "") ?: "",
+            camHost = prefs.getString("camh", "") ?: "",
+            camKey = prefs.getString("camk", "") ?: "",
+            pumpHost = prefs.getString("pumph", "") ?: "",
             setupDone = prefs.getBoolean("setup", false),
             favourites = ids("fav"),
             homeScenes = ids("fsc"),

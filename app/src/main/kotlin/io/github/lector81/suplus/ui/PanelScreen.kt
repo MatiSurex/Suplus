@@ -67,7 +67,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.lector81.suplus.CamerasState
 import io.github.lector81.suplus.R
+import io.github.lector81.suplus.core.NibeReg
+import io.github.lector81.suplus.core.PumpState
 import io.github.lector81.suplus.Settings
 import io.github.lector81.suplus.CitySearch
 import io.github.lector81.suplus.Weather
@@ -141,6 +144,8 @@ data class UiState(
     val canUndo: Boolean = false,                            // jest wyglad, do ktorego mozna wrocic
     val mic: StateFlow<Mic> = MutableStateFlow(Mic()),       // podglad mikrofonu; osobno, bo zmienia sie 10 razy na sekunde
     val icons: Map<Int, List<ImageBitmap>> = emptyMap(),     // wlasne ikony z SUPLA Cloud
+    val cameras: CamerasState = CamerasState(),
+    val pump: PumpState = PumpState(),
 ) {
     /** Liczniki z wybranym okresem pokazuja zuzycie zamiast stanu, a pomiary sa w kolejnosci uzytkownika. */
     fun forTiles(): UiState = if (settings.periods.isEmpty() && settings.measures.isEmpty()) this else copy(channels = channels.map(::forTile))
@@ -190,6 +195,9 @@ interface Actions {
     fun closeShare()
     fun chart(what: Pair<CounterRef, ChartKey>?)              // wykres, ktory jest teraz na ekranie
     fun watchMic(on: Boolean)                                // podglad mikrofonu jest na ekranie
+    fun cameras(what: String?)                               // co jest na ekranie: null = nic, "" = wszystkie kamery, inaczej jedna
+    fun trustConsole()
+    fun pump(r: NibeReg, raw: Int)
     fun history(id: Int?)                                    // licznik, ktorego historia jest teraz ogladana
 }
 
@@ -214,6 +222,8 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
     var visit by rememberSaveable { mutableStateOf(0) }       // bateria otwiera swoja strone takze wtedy, gdy ustawienia sa juz na ekranie
     var bell by remember { mutableStateOf<Long?>(null) }      // otwarta lista powiadomien: do kiedy byly przeczytane
     val openBell = { bell = ui.settings.noticesSeen; actions.readNotices() }
+    var setup by remember { mutableStateOf(startPage) }       // strona ustawien, ktora jest teraz otwarta
+    var camera by remember { mutableStateOf<String?>(null) }  // kamera otwarta z bliska
     var picking by remember { mutableStateOf(false) }         // wybor termometru do gornego paska
     var question by remember { mutableStateOf<Question?>(null) }
     val home = remember { HomeEditor() }
@@ -231,14 +241,18 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                 val byRoom = ui.settings.byLocation
                 val scenes = ui.scenes.isNotEmpty()
                 val groups = ui.groups.isNotEmpty()
-                val tabs = remember(ui.channels, hidden, byRoom, scenes, groups) {
-                    (if (byRoom) setOf(Tab.HOME, Tab.PANEL) else visibleTabs(ui.channels, hidden)) + listOfNotNull(Tab.SCENES.takeIf { scenes }, Tab.GROUPS.takeIf { groups })
+                val cameras = ui.settings.hasCameras
+                val pump = ui.settings.hasPump
+                val tabs = remember(ui.channels, hidden, byRoom, scenes, groups, cameras, pump) {
+                    (if (byRoom) setOf(Tab.HOME, Tab.PANEL) else visibleTabs(ui.channels, hidden)) + listOfNotNull(Tab.SCENES.takeIf { scenes }, Tab.GROUPS.takeIf { groups }, Tab.CAMERAS.takeIf { cameras }, Tab.PUMP.takeIf { pump })
                 }
                 val rooms = remember(ui.channels, hidden, byRoom) { if (byRoom) roomsOf(ui.channels, hidden) else emptyList() }
                 if (tab !in tabs && (tab != Tab.ROOM || rooms.none { it.id == room })) tab = Tab.HOME
                 val items = sideItems(tabs, rooms, ui.settings.sideOrder)
                 val env = TileEnv(ui.settings, ui.now, asking, { question = it }, { lamp = it }, { thermostat = it }, tab == Tab.HOME, ui.weather.takeIf { ui.settings.windowWeather }, hold, if (ui.settings.layoutLock) null else ({ at, id -> home.menu = at?.let { c -> home.root?.localPositionOf(c, Offset(0f, c.size.height.toFloat())) } to id })) { hold(P.SUBJECT_CHANNEL, it) }
                 val here = remember(ui.channels, ui.settings, tab, room) { pageOf(ui, tab, room) }
+                val filmed = if (ui.asleep) null else camera ?: "".takeIf { tab == Tab.CAMERAS || tab == Tab.PANEL && setup == Page.CAMERAS }
+                LaunchedEffect(filmed) { actions.cameras(filmed) }
                 LaunchedEffect(here?.key) { home.leave() }
                 LaunchedEffect(ui.settings.layoutLock) { if (ui.settings.layoutLock) home.stop() }
                 BackHandler(tab != Tab.HOME) { tab = Tab.HOME }
@@ -272,9 +286,11 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                         val boxed = here != null && (here.main || home.editing || ui.settings.layout(here) != null)
                         Spacer(Modifier.height((if (boxed) 18 - TOP else 18).dp))
                         key(tab, room, page) {
-                            if (tab == Tab.PANEL) key(visit) { SettingsScreen(ui, actions, page, { picking = true }, { tab = Tab.HOME; home.later = true }, actions::shareLook) { question = it } }
+                            if (tab == Tab.PANEL) key(visit) { SettingsScreen(ui, actions, page, { picking = true }, { tab = Tab.HOME; home.later = true }, actions::shareLook, { setup = it }) { question = it } }
                             else if (tab == Tab.SCENES) ScenesPage(ui, asking, hold)
                             else if (tab == Tab.GROUPS) GroupsPage(ui, asking, hold)
+                            else if (tab == Tab.CAMERAS) CamerasPage(ui, actions) { camera = it }
+                            else if (tab == Tab.PUMP) PumpPage(ui, actions)
                             else if (boxed) BoxesPage(ui, here!!, env, home)
                             else BoxWithConstraints(Modifier.fillMaxSize()) {
                                 val width = maxWidth.value.toInt()
@@ -300,6 +316,7 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                 Toast(ui.message)
                 bell?.let { seen -> NoticeBox(ui, seen, actions, { bell = null; page = Page.NOTICES; tab = Tab.PANEL }) { bell = null; actions.readNotices() } }
                 if (ui.voice != VoiceState.Off) VoiceBox(ui.voice, actions)
+                camera?.let { CameraBox(it, ui, actions) { camera = null } }
                 if (picking) TempBox(ui, actions) { picking = false }
                 thermostat?.let { id ->
                     val v = ui.channels.firstOrNull { it.id == id }

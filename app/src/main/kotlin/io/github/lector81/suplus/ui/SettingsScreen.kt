@@ -94,13 +94,14 @@ import java.time.ZoneId
 
 enum class Page(val title: String) {
     LAYOUT("Boksy i kafelki"), CHANNELS("Kanały"), WEATHER("Pogoda"), CONFIRM("Potwierdzenia"), VOICE("Głos"), NOTICES("Powiadomienia"), WARNING("Ostrzeżenia"),
-    DISPLAY("Ekran"), SOUND("Dźwięk"), BATTERY("Bateria"), STATUS("Stan i aktualizacja"), ACCOUNT("Konto SUPLA")
+    DISPLAY("Ekran"), SOUND("Dźwięk"), BATTERY("Bateria"), STATUS("Stan i aktualizacja"), ACCOUNT("Konto SUPLA"),
+    CAMERAS("Kamery UniFi"), PUMP("Pompa NIBE")
 }
 
 /** Glowne dzialy ustawien; w kazdym kilka stron. */
 enum class PageGroup(val title: String, val pages: List<Page>) {
     LOOK("Wygląd", listOf(Page.LAYOUT, Page.CHANNELS, Page.WEATHER)), CONTROL("Sterowanie", listOf(Page.CONFIRM, Page.VOICE)), ALARMS("Alarmy", listOf(Page.NOTICES, Page.WARNING)),
-    DEVICE("Urządzenie", listOf(Page.DISPLAY, Page.SOUND, Page.BATTERY)), SYSTEM("System", listOf(Page.STATUS, Page.ACCOUNT))
+    DEVICE("Urządzenie", listOf(Page.DISPLAY, Page.SOUND, Page.BATTERY)), HOUSE("Integracje", listOf(Page.CAMERAS, Page.PUMP)), SYSTEM("System", listOf(Page.STATUS, Page.ACCOUNT))
 }
 
 private val DIM = listOf(0, 15, 30, 60, 120, 180, 300, 600, 900, 1800, 3600)
@@ -108,8 +109,9 @@ private val DIM = listOf(0, 15, 30, 60, 120, 180, 300, 600, 900, 1800, 3600)
 fun dimText(sec: Int): String = if (sec == 0) "nigdy" else if (sec < 60) "$sec s" else if (sec % 60 == 0) "${sec / 60} min" else "${sec / 60} min ${sec % 60} s"
 
 @Composable
-fun SettingsScreen(ui: UiState, actions: Actions, start: Page, onPick: () -> Unit, onArrange: () -> Unit, onShare: (Boolean) -> Unit, ask: (Question) -> Unit) {
+fun SettingsScreen(ui: UiState, actions: Actions, start: Page, onPick: () -> Unit, onArrange: () -> Unit, onShare: (Boolean) -> Unit, onPage: (Page) -> Unit = {}, ask: (Question) -> Unit) {
     var page by rememberSaveable { mutableStateOf(start) }
+    LaunchedEffect(page) { onPage(page) }
     Column(Modifier.fillMaxSize().imePadding(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         val group = PageGroup.entries.first { page in it.pages }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -140,6 +142,8 @@ fun SettingsScreen(ui: UiState, actions: Actions, start: Page, onPick: () -> Uni
                 Page.VOICE -> VoicePage(ui, actions)
                 Page.CONFIRM -> ConfirmPage(ui, actions, ask)
                 Page.ACCOUNT -> AccountPage(ui, actions, ask)
+                Page.CAMERAS -> CamerasSetup(ui, actions)
+                Page.PUMP -> PumpSetup(ui, actions)
                 Page.CHANNELS, Page.NOTICES -> Unit
             }
         }
@@ -676,7 +680,7 @@ internal fun fieldColors(back: Color = Color.Transparent) = OutlinedTextFieldDef
 )
 
 @Composable
-private fun Field(label: String, value: String, type: KeyboardType, done: (() -> Unit)? = null, change: (String) -> Unit) = OutlinedTextField(
+internal fun Field(label: String, value: String, type: KeyboardType, done: (() -> Unit)? = null, change: (String) -> Unit) = OutlinedTextField(
     value, change, Modifier.fillMaxWidth(), textStyle = T.s20, singleLine = true, label = { Txt(label, T.s16, C.Mut) },
     visualTransformation = if (type == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = type, imeAction = if (done != null) ImeAction.Go else ImeAction.Next),

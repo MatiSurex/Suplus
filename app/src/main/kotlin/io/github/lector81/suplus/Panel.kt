@@ -100,6 +100,8 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     val updater = Updater(app, store, scope)
     val weather = WeatherSource(store, scope)
     private val sound = Sound()
+    val cameras = CameraSource(store, scope)
+    val pump = PumpSource(store, scope, ::say) { announce(listOf(Notice(System.currentTimeMillis(), 0, 970, "Pompa ciepła", "Pompa zgłasza alarm nr $it.", alarm = true))) }
 
     private val linkState = MutableStateFlow(LinkStatus(Link.CONNECTING))
     val link: StateFlow<LinkStatus> get() = linkState
@@ -489,6 +491,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
             override fun onAvailable(network: Network) = client.retryNow()
         })
         scope.launch { settings.map { it.voiceAnswer || it.noticeRead > 0 }.distinctUntilChanged().collect { if (it) speech.prepare() } }
+        scope.launch { settings.map { Triple(it.camHost, it.camKey, it.pumpHost) }.distinctUntilChanged().collect { cameras.changed(); pump.changed() } }
         scope.launch { settings.map { it.wakeGain }.distinctUntilChanged().collect { wakeWord.gain = it } }
         scope.launch { combine(settings.map { it.voice && it.wakeWord }.distinctUntilChanged(), voiceState.map { it == VoiceState.Off }.distinctUntilChanged()) { _, _ -> }.collect { updateWakeWord() } }
     }
@@ -499,6 +502,8 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         stopping?.cancel()
         stopping = null
         client.start()
+        cameras.visible(true)
+        pump.run(true)
         if (ticker == null) ticker = scope.launch {
             var checked = 0L
             var saved = SystemClock.elapsedRealtime()
@@ -530,6 +535,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     fun hide() {
         closeVoice()
         closeShare()
+        cameras.visible(false)
         keepReadings()
         store.noticeMemory = notices.save()
         stopping?.cancel()
@@ -537,6 +543,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
             delay(60_000)
             ticker?.cancel()
             ticker = null
+            pump.run(false)
             sound.stop()
             speech.shutdown()
             if (releaseSocket()) delay(1500)                 // polecenie musi zdazyc wyjsc
