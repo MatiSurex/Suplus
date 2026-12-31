@@ -44,7 +44,7 @@ internal fun livePlayer(context: Context, url: String, sockets: SocketFactory): 
 
 /** Obraz na zywo. Do pierwszej klatki jest niewidoczny, wiec widac pod nim zdjecie. [onPlaying] mowi, czy film naprawde idzie. */
 @Composable
-internal fun LiveVideo(url: String, sockets: SocketFactory, onPlaying: (Boolean) -> Unit, onFailed: () -> Unit) {
+internal fun LiveVideo(url: String, sockets: SocketFactory, onPlaying: (Boolean) -> Unit, onFailed: (String) -> Unit) {
     val context = LocalContext.current
     val view = remember { TextureView(context) }
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
@@ -58,7 +58,7 @@ internal fun LiveVideo(url: String, sockets: SocketFactory, onPlaying: (Boolean)
         p.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() { shown = true; playing(true) }
             override fun onVideoSizeChanged(size: VideoSize) { if (size.width > 0 && size.height > 0) ratio = size.width * size.pixelWidthHeightRatio / size.height }
-            override fun onPlayerError(error: PlaybackException) { android.util.Log.w("Suplus", "kamera na zywo: ${error.errorCodeName}"); failed() }
+            override fun onPlayerError(error: PlaybackException) { android.util.Log.w("Suplus", "kamera na zywo: ${error.errorCodeName}"); failed(why(error)) }
         })
         p.setVideoTextureView(view)
         p.prepare()
@@ -79,13 +79,21 @@ internal fun LiveVideo(url: String, sockets: SocketFactory, onPlaying: (Boolean)
             delay(1000)
             still = if (p.currentPosition == last) still + 1 else 0
             last = p.currentPosition
-            if (still >= STALL || p.playbackState == Player.STATE_ENDED) { failed(); return@LaunchedEffect }
+            if (still >= STALL || p.playbackState == Player.STATE_ENDED) { failed("Strumień nie przysyła obrazu."); return@LaunchedEffect }
             p.setPlaybackSpeed(if (p.totalBufferedDuration > LATE_MS) 1.15f else 1f)
         }
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         AndroidView({ view }, Modifier.aspectRatio(ratio).alpha(if (shown) 1f else 0f))
     }
+}
+
+/** Powod bledu na ekran, bez adresu strumienia, bo ten dziala jak haslo do obrazu. */
+@OptIn(UnstableApi::class)
+internal fun why(e: PlaybackException): String {
+    val root = generateSequence<Throwable>(e) { it.cause }.take(8).last()
+    val text = root.message.orEmpty().replace(Regex("""(?i)rtsps?://\S+"""), "[adres]").replace(Regex("""\s+"""), " ").take(140)
+    return "${e.errorCodeName.removePrefix("ERROR_CODE_")}: ${root.javaClass.simpleName} $text".trim()
 }
 
 private const val STALL = 12

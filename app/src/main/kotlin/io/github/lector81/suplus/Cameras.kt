@@ -33,11 +33,11 @@ class Shot(val image: ImageBitmap, val at: Long)
 interface LiveSource {
     val sockets: SocketFactory
     fun playing(id: String, on: Boolean)
-    fun failed(id: String)
+    fun failed(id: String, why: String)
 }
 
-/** [streams] = adresy filmow na zywo dla kamer z ekranu. [changed] = konsola ma inny certyfikat niz zapamietany i czeka na decyzje uzytkownika. */
-data class CamerasState(val list: List<Camera> = emptyList(), val shots: Map<String, Shot> = emptyMap(), val streams: Map<String, String> = emptyMap(), val error: String = "", val changed: Boolean = false)
+/** [streams] = adresy filmow na zywo dla kamer z ekranu, [trouble] = dlaczego film ostatnio nie ruszyl. [changed] = konsola ma inny certyfikat niz zapamietany i czeka na decyzje uzytkownika. */
+data class CamerasState(val list: List<Camera> = emptyList(), val shots: Map<String, Shot> = emptyMap(), val streams: Map<String, String> = emptyMap(), val trouble: Map<String, String> = emptyMap(), val error: String = "", val changed: Boolean = false)
 
 fun parseCameras(json: String): List<Camera> {
     val a = JSONArray(json)
@@ -97,12 +97,14 @@ class CameraSource(private val store: SettingsStore, private val scope: Coroutin
         override fun createSocket(host: InetAddress, port: Int, from: InetAddress?, fromPort: Int): Socket = createSocket(host, port)
     }
 
-    override fun playing(id: String, on: Boolean) { if (on) live += id else live -= id }
+    override fun playing(id: String, on: Boolean) {
+        if (on) { live += id; state.value = state.value.let { it.copy(trouble = it.trouble - id) } } else live -= id
+    }
 
-    override fun failed(id: String) {
+    override fun failed(id: String, why: String) {
         live -= id
         rest[id] = System.nanoTime() + LIVE_AGAIN
-        state.value = state.value.let { it.copy(streams = it.streams - id) }
+        state.value = state.value.let { it.copy(streams = it.streams - id, trouble = it.trouble + (id to why)) }
     }
 
     private fun refused() {
@@ -164,19 +166,23 @@ class CameraSource(private val store: SettingsStore, private val scope: Coroutin
             val head = mapOf("X-API-KEY" to key, "Accept" to "*/*")
             val r = if (json == null) web.get(host, "$API$path", head) else web.post(host, "$API$path", head, json)
             when (r.code) {
-                200 -> r.body
+                in 200..299 -> r.body
                 401, 403 -> throw IOException("Konsola nie przyjęła klucza API.")
                 404 -> throw IOException("Ta konsola nie ma lokalnego API UniFi Protect. Zaktualizuj aplikację Protect.")
                 429 -> throw IOException("Konsola prosi o rzadsze zapytania.")
                 else -> throw IOException("Konsola odpowiedziała kodem ${r.code}.")
             }
         }
-        val quality = if (what.isEmpty()) "low" else "high"
-        /** Istniejacy strumien, a gdy go nie ma, prosba o wlaczenie. */
-        suspend fun stream(id: String): String? {
+        val qualities = listOf("low", "medium", "high").let { if (what.isEmpty()) it else it.reversed() }
+        /** Strumien w najlepiej pasujacej jakosci: istniejacy, a gdy go nie ma, prosba o wlaczenie. Nie kazda kamera ma wszystkie jakosci. */
+        suspend fun stream(id: String): String {
             val path = "/cameras/$id/rtsps-stream"
-            val old = try { streamUrl(String(load(path)), quality, host) } catch (e: CertificateChangedException) { throw e } catch (e: IOException) { null }
-            return old ?: streamUrl(String(load(path, """{"qualities":["$quality"]}""")), quality, host)
+            var why = IOException("Konsola nie podała adresu strumienia.")
+            val old = try { String(load(path)) } catch (e: CertificateChangedException) { throw e } catch (e: IOException) { why = e; "{}" }
+            for (q in qualities) try {
+                (streamUrl(old, q, host) ?: streamUrl(String(load(path, """{"qualities":["$q"]}""")), q, host))?.let { return it }
+            } catch (e: CertificateChangedException) { throw e } catch (e: IOException) { why = e }
+            throw why
         }
         var listed = 0L
         while (true) {
@@ -191,8 +197,12 @@ class CameraSource(private val store: SettingsStore, private val scope: Coroutin
                     if (c.id in live) continue
                     val s = state.value.streams
                     if (c.id !in s && s.size < MAX_LIVE && (rest[c.id]?.let { System.nanoTime() - it >= 0 } ?: true)) {
-                        val url = try { stream(c.id) } catch (e: CertificateChangedException) { throw e } catch (e: IOException) { null } catch (e: JSONException) { null }
-                        if (url != null) state.value = state.value.let { it.copy(streams = it.streams + (c.id to url)) } else rest[c.id] = System.nanoTime() + LIVE_AGAIN
+                        try {
+                            val url = stream(c.id)
+                            state.value = state.value.let { it.copy(streams = it.streams + (c.id to url)) }
+                        } catch (e: CertificateChangedException) { throw e
+                        } catch (e: IOException) { failed(c.id, e.message ?: "Konsola nie podała adresu strumienia.")
+                        } catch (e: JSONException) { failed(c.id, "Niezrozumiała odpowiedź konsoli o strumieniu.") }
                     }
                     try {
                         val bytes = load("/cameras/${c.id}/snapshot?highQuality=${what.isNotEmpty()}")

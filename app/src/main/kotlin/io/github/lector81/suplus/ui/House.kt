@@ -100,13 +100,14 @@ private fun CameraImage(c: Camera, shot: Shot?, ui: UiState, live: Boolean, scal
     else Icon(ROOM_ICONS.getValue("camera").value, null, Modifier.size(48.dp), tint = C.TabOff)
     val url = ui.cameras.streams[c.id]
     val source = ui.live
-    if (live && !ui.asleep && c.online && url != null && source != null) LiveVideo(url, source.sockets, { film = it; source.playing(c.id, it) }) { source.failed(c.id) }
+    if (live && !ui.asleep && c.online && url != null && source != null) LiveVideo(url, source.sockets, { film = it; source.playing(c.id, it) }) { source.failed(c.id, it) }
     Row(Modifier.align(Alignment.BottomStart).padding(14.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape).padding(horizontal = 14.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Txt(c.name, T.s16, lines = 1)
         val old = shot?.let { age(ui, it) } ?: 0
         if (!c.online) Txt("offline", T.s16, C.Orange, lines = 1)
         else if (film) Txt("na żywo", T.s16, C.Green, lines = 1)
         else if (old > 20) Txt(if (old < 120) "sprzed $old s" else "sprzed ${old / 60} min", T.s16, C.Orange, lines = 1)
+        else if (c.id in ui.cameras.trouble) Txt("zdjęcia", T.s16, C.Orange, lines = 1)
     }
 }
 
@@ -119,6 +120,7 @@ internal fun CameraBox(id: String, ui: UiState, actions: Actions, close: () -> U
             if (c != null) CameraImage(c, ui.cameras.shots[id], ui, true, ContentScale.Fit)
         }
         if (ui.cameras.error.isNotEmpty()) ConsoleError(ui, actions)
+        else ui.cameras.trouble[id]?.let { Txt("Film nie działa: $it", T.s16, C.Orange) }
         Btn(close, Modifier.width(320.dp).height(56.dp), "Zamknij")
     }
 }

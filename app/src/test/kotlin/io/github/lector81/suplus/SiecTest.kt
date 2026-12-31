@@ -117,7 +117,7 @@ class SiecTest {
                     val path = head[0].split(' ')[1]
                     val post = head[0].startsWith("POST")
                     if (post) CharArray(head.first { it.startsWith("Content-Length") }.substringAfter(": ").toInt()).also { r.read(it); asked += "POST " + String(it) } else asked += path
-                    val (code, body) = if ("X-API-KEY: dobry" !in head) 401 to ByteArray(0) else 200 to when { path.endsWith("/cameras") -> list.toByteArray(); post -> """{"low":"rtsps://10.9.9.9:7441/abc?enableSrtp"}""".toByteArray(); path.endsWith("rtsps-stream") -> """{"low":null}""".toByteArray(); else -> png }
+                    val (code, body) = if ("X-API-KEY: dobry" !in head) 401 to ByteArray(0) else 200 to when { path.endsWith("/cameras") -> list.toByteArray(); post -> (if ("medium" in asked.last()) """{"medium":"rtsps://10.9.9.9:7441/abc?enableSrtp"}""" else "{}").toByteArray(); path.endsWith("rtsps-stream") -> """{"low":null}""".toByteArray(); else -> png }
                     c.getOutputStream().apply { write("HTTP/1.1 $code X\r\nContent-Length: ${body.size}\r\n\r\n".toByteArray()); write(body); flush() }
                     c.close()
                 }
@@ -137,10 +137,11 @@ class SiecTest {
         assertEquals(32, cameras.flow.value.shots.getValue("aa").image.width)
         assertEquals(false, asked.any { "/bb/" in it })                            // wylaczonej kamery nie pytamy
         assertEquals(mapOf("aa" to "rtsps://localhost:7441/abc"), cameras.flow.value.streams)
-        assertEquals(1, asked.count { it == "POST {\"qualities\":[\"low\"]}" })
+        assertEquals(listOf("low", "medium"), asked.filter { it.startsWith("POST") }.map { it.substringAfter(":[\"").substringBefore('"') })   // tej jakosci kamera nie ma, wiec nastepna
         cameras.playing("aa", true)                                               // film idzie: zdjecia nie sa potrzebne
         waitFor("cisza") { val n = asked.size; repeat(30) { Thread.sleep(20); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }; n == asked.size }
-        cameras.failed("aa")
+        cameras.failed("aa", "przerwa")
+        assertEquals("przerwa", cameras.flow.value.trouble["aa"])
         assertEquals(emptyMap<String, String>(), cameras.flow.value.streams)
         val before = asked.size
         waitFor("zdjecia po awarii filmu") { asked.drop(before).any { "snapshot" in it } }

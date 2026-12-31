@@ -36,6 +36,12 @@ class DomTest {
         assertNull(streamUrl("""{"low":"http://zly/abc"}""", "low", "10.0.0.5"))
     }
 
+    @Test
+    fun powodBezAdresu() {
+        val e = androidx.media3.common.PlaybackException("x", java.io.IOException("SETUP 461 rtsps://10.0.0.5:7441/tajne"), androidx.media3.common.PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
+        assertEquals("IO_UNSPECIFIED: IOException SETUP 461 [adres]", io.github.lector81.suplus.ui.why(e))
+    }
+
     /** Klucz konsoli i adresy nie trafiaja do kopii wygladu. */
     @Test
     fun kopiaBezKluczy() {
