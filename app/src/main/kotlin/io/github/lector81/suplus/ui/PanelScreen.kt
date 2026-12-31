@@ -253,7 +253,7 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                 val items = sideItems(tabs, rooms, ui.settings.sideOrder)
                 val env = TileEnv(ui.settings, ui.now, asking, { question = it }, { lamp = it }, { thermostat = it }, tab == Tab.HOME, ui.weather.takeIf { ui.settings.windowWeather }, hold, if (ui.settings.layoutLock) null else ({ at, id -> home.menu = at?.let { c -> home.root?.localPositionOf(c, Offset(0f, c.size.height.toFloat())) } to id })) { hold(P.SUBJECT_CHANNEL, it) }
                 val here = remember(ui.channels, ui.settings, tab, room) { pageOf(ui, tab, room) }
-                val filmed = if (ui.asleep) null else camera ?: "".takeIf { tab == Tab.CAMERAS || tab == Tab.PANEL && setup == Page.CAMERAS }
+                val filmed = if (ui.asleep) null else camera ?: "".takeIf { tab == Tab.CAMERAS || tab == Tab.HOME && ui.settings.showsCamerasHome && !home.editing || tab == Tab.PANEL && setup == Page.CAMERAS }
                 LaunchedEffect(filmed) { actions.cameras(filmed) }
                 LaunchedEffect(here?.key) { home.leave() }
                 LaunchedEffect(ui.settings.layoutLock) { if (ui.settings.layoutLock) home.stop() }
@@ -294,7 +294,7 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                             else if (tab == Tab.GROUPS) GroupsPage(ui, asking, hold)
                             else if (tab == Tab.CAMERAS) CamerasPage(ui, actions, camera == null) { camera = it }
                             else if (tab == Tab.PUMP) PumpPage(ui, actions)
-                            else if (boxed) BoxesPage(ui, here!!, env, home)
+                            else if (boxed) BoxesPage(ui, here!!, env, home, if (tab == Tab.HOME && ui.settings.showsCamerasHome && !home.editing) ({ CamerasStrip(ui, actions, camera == null, { tab = Tab.CAMERAS }) { camera = it } }) else null)
                             else BoxWithConstraints(Modifier.fillMaxSize()) {
                                 val width = maxWidth.value.toInt()
                                 val list = remember(ui.channels, ui.settings.favourites, hidden, ui.settings.order) {

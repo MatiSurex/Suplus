@@ -35,6 +35,7 @@ data class Settings(
     // urzadzenia spoza SUPLA, w sieci domowej
     val camHost: String = "",                                // konsola UniFi Protect, takze z portem
     val camKey: String = "",                                 // klucz jej lokalnego API
+    val camHome: Boolean = true,                             // kamery takze na gorze ekranu glownego
     val pumpHost: String = "",                               // bramka NibeGW pompy ciepla
 
     // kanaly
@@ -149,6 +150,7 @@ data class Settings(
         }
     }
 
+    val showsCamerasHome get() = hasCameras && camHome
     val hasCameras get() = camHost.isNotEmpty() && camKey.isNotEmpty()
     val hasPump get() = pumpHost.isNotEmpty()
     val configured get() = server.isNotEmpty() && email.isNotEmpty()
@@ -176,6 +178,7 @@ class SettingsStore(context: Context) : PinStore {
             putString("email", s.email)
             putString("camh", s.camHost)
             putString("camk", s.camKey)
+            putBoolean("camd", s.camHome)
             putString("pumph", s.pumpHost)
             putBoolean("setup", s.setupDone)
             putString("fav", s.favourites.joinToString(","))
@@ -315,6 +318,7 @@ class SettingsStore(context: Context) : PinStore {
             email = prefs.getString("email", "") ?: "",
             camHost = prefs.getString("camh", "") ?: "",
             camKey = prefs.getString("camk", "") ?: "",
+            camHome = prefs.getBoolean("camd", d.camHome),
             pumpHost = prefs.getString("pumph", "") ?: "",
             setupDone = prefs.getBoolean("setup", false),
             favourites = ids("fav"),

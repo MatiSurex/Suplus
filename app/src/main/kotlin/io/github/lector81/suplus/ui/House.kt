@@ -69,6 +69,27 @@ internal fun CamerasPage(ui: UiState, actions: Actions, live: Boolean, open: (St
     }
 }
 
+/** Kamery na gorze ekranu glownego: do czterech w rzedzie, reszta jest w zakladce. */
+@Composable
+internal fun CamerasStrip(ui: UiState, actions: Actions, live: Boolean, all: () -> Unit, open: (String) -> Unit) {
+    val c = ui.cameras
+    Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(20.dp)).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+            Txt("KAMERY", T.s16.copy(letterSpacing = T.s16.fontSize / 16), C.Mut, Modifier.weight(1f), lines = 1)
+            if (c.list.size > STRIP) Btn(all, Modifier.height(36.dp), "Wszystkie (${c.list.size})", style = T.s16)
+        }
+        if (c.error.isNotEmpty()) ConsoleError(ui, actions)
+        if (c.list.isEmpty() && c.error.isEmpty()) Txt("Czekam na kamery z konsoli UniFi...", T.s16, C.Mut)
+        if (c.list.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val row = c.list.take(STRIP)
+            for (x in row) CameraTile(x, c.shots[x.id], ui, live, Modifier.weight(1f)) { open(x.id) }
+            repeat(STRIP - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+private const val STRIP = 4
+
 @Composable
 private fun ConsoleError(ui: UiState, actions: Actions) = Column(
     Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(20.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -102,7 +123,7 @@ private fun CameraImage(c: Camera, shot: Shot?, ui: UiState, live: Boolean, scal
     val source = ui.live
     if (live && !ui.asleep && c.online && url != null && source != null) LiveVideo(url, source.sockets, { film = it; source.playing(c.id, it) }) { source.failed(c.id, it) }
     Row(Modifier.align(Alignment.BottomStart).padding(14.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape).padding(horizontal = 14.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Txt(c.name, T.s16, lines = 1)
+        Txt(c.name, T.s16, modifier = Modifier.weight(1f, fill = false), lines = 1)
         val old = shot?.let { age(ui, it) } ?: 0
         if (!c.online) Txt("offline", T.s16, C.Orange, lines = 1)
         else if (film) Txt("na żywo", T.s16, C.Green, lines = 1)
@@ -141,7 +162,7 @@ internal fun CamerasSetup(ui: UiState, actions: Actions) = Card("KAMERY UNIFI PR
             val next = key.trim().ifEmpty { s.camKey }
             actions.change { it.copy(camHost = host.trim(), camKey = next) }
             key = ""
-            actions.say("Zapisano. Kamery są w zakładce Kamery.")
+            actions.say(if (s.camHome) "Zapisano. Kamery są na ekranie Dom i w zakładce Kamery." else "Zapisano. Kamery są w zakładce Kamery.")
         }
     }
     Txt("Panel łączy się z konsolą w sieci domowej (np. UDM, UNVR albo Cloud Key), bez chmury Ubiquiti. Klucz utworzysz w ustawieniach konsoli, w części Integrations.", T.s16, C.Mut)
@@ -152,6 +173,7 @@ internal fun CamerasSetup(ui: UiState, actions: Actions) = Card("KAMERY UNIFI PR
         else if (ui.cameras.error.isNotEmpty()) Txt(ui.cameras.error, T.s20, C.Orange)
         Buttons(s.camHost.isNotEmpty(), save) { host = ""; key = ""; actions.change { it.copy(camHost = "", camKey = "") } }
     }
+    Switch("Kamery na ekranie Dom", s.camHome, "Do czterech kamer na górze ekranu głównego. Pozostałe są w zakładce Kamery.") { v -> actions.change { it.copy(camHome = v) } }
     Txt("Obraz jest na żywo, bez dźwięku. Panel włącza do tego w konsoli strumień RTSPS. Zanim film ruszy albo gdy się przerwie, widać zdjęcia. Klucz zostaje na tym tablecie i nie trafia do kopii wyglądu.", T.s16, C.Mut)
 }
 

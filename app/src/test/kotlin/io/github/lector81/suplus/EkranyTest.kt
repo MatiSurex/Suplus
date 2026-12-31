@@ -1954,6 +1954,32 @@ class EkranyTest {
     }
 
     @Test
+    fun kameryNaEkranieDom() {
+        val four = withCameras.cameras.let { it.copy(list = it.list + Camera("d", "Garaż od strony ogrodu", true) + Camera("e", "Taras", true)) }
+        show(withCameras.copy(cameras = four))
+        rule.waitForIdle()
+        assertEquals("", filmed)
+        rule.onNodeWithText("KAMERY").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Kamera Podjazd").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Kamera Taras").assertDoesNotExist()     // piata jest juz tylko w zakladce
+        shot("panel-dom-kamery")
+        rule.onNodeWithContentDescription("Kamera Podjazd").performClick()
+        rule.waitForIdle()
+        assertEquals("a", filmed)
+        rule.onNodeWithText("Zamknij").performClick()
+        rule.onNodeWithText("Wszystkie (5)").performClick()
+        rule.onNodeWithContentDescription("Kamera Taras").assertExists()
+    }
+
+    @Test
+    fun kameryNaEkranieDomWylaczone() {
+        show(withCameras.copy(settings = withCameras.settings.copy(camHome = false)))
+        rule.waitForIdle()
+        assertEquals(null, filmed)
+        rule.onNodeWithText("KAMERY").assertDoesNotExist()
+    }
+
+    @Test
     fun kameryPrzygaszone() {
         show(withCameras.copy(asleep = true), Tab.CAMERAS)
         rule.waitForIdle()

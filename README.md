@@ -48,7 +48,7 @@ na jednym, dużym ekranie: na ścianie, na biurku albo na starym tablecie z szuf
 
 Oba dodatki działają w sieci domowej, bez chmury i bez Home Assistant. Włączysz je w **Integracje**, a na pasku pojawią się nowe zakładki.
 
-- **Kamery:** obraz na żywo ze wszystkich kamer z konsoli UniFi (UDM, UNVR, UNVR Instant, Cloud Key) i jedna kamera z bliska, bez dźwięku. Na żywo idzie do 6 kamer naraz, a gdy strumień się przerwie, widać zdjęcia. Panel sam włącza w konsoli strumień RTSPS. Potrzebny jest adres konsoli i klucz API z jej ustawień (Integrations).
+- **Kamery:** obraz na żywo ze wszystkich kamer z konsoli UniFi (UDM, UNVR, UNVR Instant, Cloud Key) i jedna kamera z bliska, bez dźwięku. Do czterech kamer jest też na górze ekranu głównego (można je tam wyłączyć). Na żywo idzie do 6 kamer naraz, a gdy strumień się przerwie, widać zdjęcia. Panel sam włącza w konsoli strumień RTSPS. Potrzebny jest adres konsoli i klucz API z jej ustawień (Integrations).
 - **Pompa ciepła:** temperatury, praca sprężarki i grzałki, alarmy, przesunięcie krzywej albo temperatura w domu, tryb i dogrzanie ciepłej wody. Potrzebna jest pompa z obsługą MODBUS40 i bramka ESP32 z [esphome-nibe](https://github.com/elupus/esphome-nibe).
 
 W konfiguracji bramki dopisz adres tabletu do listy `source` i ustaw tabletowi stały adres w routerze:

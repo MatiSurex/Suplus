@@ -314,10 +314,10 @@ private fun BoxCard(b: HomeBox, w: Int, ui: UiState, groups: List<GroupView>, pa
 private class Drag(val base: List<HomeBox>, val id: Int, val side: Side, val want: HomeBox, val now: List<HomeBox>)
 private enum class Side(val dx: Int, val dy: Int, val text: String) { MOVE(0, 0, ""), LEFT(-1, 0, "lewy"), RIGHT(1, 0, "prawy"), TOP(0, -1, "górny"), BOTTOM(0, 1, "dolny") }
 
-/** Karta z boksami i pasek kanalow, ktore w zadnym nie stoja. */
+/** Karta z boksami i pasek kanalow, ktore w zadnym nie stoja. [head] = to, co jest nad boksami i przewija sie razem z nimi. */
 @Composable
-internal fun BoxesPage(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEditor) = Column(Modifier.fillMaxSize()) {
-    Box(Modifier.weight(1f)) { HomeBoxes(ui, page, env, editor) }
+internal fun BoxesPage(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEditor, head: (@Composable () -> Unit)? = null) = Column(Modifier.fillMaxSize()) {
+    Box(Modifier.weight(1f)) { HomeBoxes(ui, page, env, editor, head) }
     val out = remember(ui.channels, ui.settings, ui.hidden, editor.editing) { outside(ui, page, lost = !editor.editing) }
     if (out.isEmpty()) return@Column
     val shape = RoundedCornerShape(16.dp)
@@ -336,7 +336,7 @@ internal fun countText(n: Int) = "$n " + if (n == 1) "kanał" else if (n % 10 in
 
 /** Boksy na siatce: 4 kolumny, wiersz 80 jednostek. */
 @Composable
-private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEditor) = BoxWithConstraints(Modifier.fillMaxSize()) {
+private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEditor, head: (@Composable () -> Unit)?) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val view = maxHeight
     val unit = (maxWidth.value + GAP) / Boxes.COLUMNS
     val groups = groupsOf(ui)
@@ -355,6 +355,7 @@ private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEdit
 
     if (boxes.isEmpty()) {
         Column(Modifier.fillMaxSize().padding(20.dp).pointerInput(Unit) { detectTapGestures(onLongPress = { if (hold) { editor.cell = 0 to 0; editor.menu = null to 0 } }) }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            head?.invoke()
             Txt(if (own) "Ta karta jest pusta." else if (ui.link.link == Link.OK) "Brak kanałów w tej zakładce." else "Czekam na połączenie z SUPLA...", T.s24, C.Mut)
             if (own && !ui.settings.layoutLock) Btn({ editor.cell = 0 to 0; newBox(ui, page, env.actions, editor) }, Modifier.height(56.dp), "Dodaj boks", bg = C.Acc, fg = C.OnAcc)
         }
@@ -369,6 +370,7 @@ private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEdit
         if (bottom > scroll.value + high) scroll.animateScrollTo((bottom - high + 20).toInt()) else if (top < scroll.value) scroll.animateScrollTo(top.toInt())
     }
     Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = TOP.dp)) {   // miejsce na gorna kropke boksu
+        if (head != null) Box(Modifier.padding(bottom = GAP.dp)) { head() }
         val rows = Boxes.rows(shown) + if (editor.editing) 3 else 0
         Box(
             Modifier.fillMaxWidth().height(maxOf(view - TOP.dp, (rows * Boxes.PITCH + 8).dp)).onGloballyPositioned { grid = it }

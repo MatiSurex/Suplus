@@ -168,7 +168,7 @@ internal fun Line(title: String, hint: String = "", content: @Composable () -> U
     }
 
 @Composable
-private fun Switch(title: String, on: Boolean, hint: String = "", change: (Boolean) -> Unit) = Line(title, hint) { Toggle(on, title, change) }
+internal fun Switch(title: String, on: Boolean, hint: String = "", change: (Boolean) -> Unit) = Line(title, hint) { Toggle(on, title, change) }
 
 @Composable
 private fun Choice(title: String, hint: String, first: String, second: String, isSecond: Boolean, change: (Boolean) -> Unit) = Line(title, hint) {
