@@ -105,6 +105,7 @@ import io.github.lector81.suplus.ui.flipChannelHome
 import io.github.lector81.suplus.ui.channelOnHome
 import io.github.lector81.suplus.ui.UiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -2164,6 +2165,13 @@ class EkranyTest {
         assertEquals(listOf("zgoda", "kopia"), sent)                              // najpierw pytanie
         rule.onAllNodesWithText("Wczytaj").onLast().performClick()
         assertEquals("wczytaj", sent.last())
+    }
+
+    @Test
+    fun terminyNadKamerami() {
+        show(withCameras.copy(settings = withCameras.settings.copy(waste = withWaste.settings.waste)))
+        val top = { text: String -> rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top }
+        assertTrue(top("NAJBLIŻSZY WYWÓZ") < top("KAMERY"))
     }
 
     /** Odlegly przeglad nie zajmuje miejsca na ekranie Dom. */

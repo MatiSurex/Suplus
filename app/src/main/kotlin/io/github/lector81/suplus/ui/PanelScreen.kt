@@ -313,11 +313,11 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                                 val check = checks && ui.settings.checksHome && unpaid(ui.settings.checks).any { it.due <= ui.now.toLocalDate().plusDays(ui.settings.checksBefore.toLong()) }
                                 BoxesPage(ui, here!!, env, home, if (tab == Tab.HOME && (film || bins || pay || check) && !home.editing) ({
                                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        if (film) CamerasStrip(ui, camera == null, { tab = Tab.CAMERAS }) { camera = it }
                                         // po dwa w wierszu
                                         for (two in listOfNotNull(Tab.WASTE.takeIf { bins }, Tab.BILLS.takeIf { pay }, Tab.CHECKS.takeIf { check }).chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                                             for (t in two) if (t == Tab.WASTE) WasteTile(ui, two.size > 1, Modifier.weight(1f)) { tab = t } else BillTile(ui, if (t == Tab.BILLS) BILLS else CHECKS, Modifier.weight(1f)) { tab = t }
                                         }
+                                        if (film) CamerasStrip(ui, camera == null, { tab = Tab.CAMERAS }) { camera = it }
                                     }
                                 }) else null)
                             }

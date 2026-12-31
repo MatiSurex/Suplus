@@ -1,5 +1,8 @@
 # Co się zmieniło
 
+## 0.11.1
+- **Ekran Dom:** najbliższy wywóz śmieci, opłaty i przeglądy są teraz nad kamerami.
+
 ## 0.11.0
 - **Przypomnienia także przy zamkniętej aplikacji:** opłaty i przeglądy przychodzą jako powiadomienia Androida. Panel poprosi o zgodę, gdy dodasz pierwszy termin.
 - **Przeglądy i ubezpieczenia:** pierwsze przypomnienie 3 tygodnie przed terminem, drugie tydzień przed. Liczbę dni zmienisz w Integracje → Przeglądy.
