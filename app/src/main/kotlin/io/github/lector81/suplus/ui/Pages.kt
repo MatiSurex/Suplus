@@ -30,7 +30,7 @@ internal fun pagesOf(ui: UiState): List<BoxPage> = listOf(HOME_PAGE) +
 /** null = karta bez boksow: ustawienia, sceny, grupy, kamery i pompa. */
 internal fun pageOf(ui: UiState, tab: Tab, room: Int): BoxPage? = when (tab) {
     Tab.HOME -> HOME_PAGE
-    Tab.PANEL, Tab.SCENES, Tab.GROUPS, Tab.CAMERAS, Tab.PUMP, Tab.WASTE, Tab.BILLS -> null
+    Tab.PANEL, Tab.SCENES, Tab.GROUPS, Tab.CAMERAS, Tab.PUMP, Tab.WASTE, Tab.BILLS, Tab.CHECKS -> null
     else -> pagesOf(ui).firstOrNull { it.tab == tab && it.room == room }
 }
 

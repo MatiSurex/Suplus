@@ -712,7 +712,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         warnTick()
     }
 
-    /** Raz dziennie, od 8:00: oplaty z bliskim terminem. */
+    /** Raz dziennie, od 8:00: oplaty i przeglady z bliskim terminem. */
     private fun billTick() {
         val now = java.time.LocalDateTime.now()
         val today = now.toLocalDate()
@@ -721,7 +721,9 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         val told = runCatching { java.time.LocalDate.parse(store.billsTold) }.getOrNull()?.takeIf { it <= today } ?: today.minusDays(1)
         store.billsTold = "$today"
         val s = settings.value
-        if (s.billsTab && s.billsRemind) announce(billReminders(s.bills, s.billsBefore, told, today).map { (b, t) -> Notice(System.currentTimeMillis(), 0, 0, b.name, t) })
+        val due = (if (s.billsTab && s.billsRemind) billReminders(s.bills, s.billsBefore, told, today) else emptyList()) +
+            if (s.checksTab && s.checksRemind) billReminders(s.checks, s.checksBefore, told, today, "Termin") else emptyList()
+        announce(due.map { (b, t) -> Notice(System.currentTimeMillis(), 0, 0, b.name, t) })
     }
     private var billsDay: java.time.LocalDate? = null
 

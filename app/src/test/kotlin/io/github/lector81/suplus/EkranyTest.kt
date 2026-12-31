@@ -2107,7 +2107,7 @@ class EkranyTest {
         rule.onNodeWithText("Opłaty").performClick()
         rule.onNodeWithText("Dodaj rachunek").performClick()
         rule.onNodeWithText("Zapisz").performScrollTo().performClick()
-        rule.onNodeWithText("Wpisz nazwę rachunku.").assertExists()
+        rule.onNodeWithText("Wpisz nazwę.").assertExists()
         rule.onNodeWithText("Nazwa, np. Prąd").performTextInput("Gaz")
         rule.onNodeWithText("co kwartał").performClick()
         rule.onNodeWithContentDescription("Następny miesiąc").performClick()
@@ -2120,6 +2120,43 @@ class EkranyTest {
     @Test
     @Config(qualifiers = "w914dp-h411dp-land-420dpi")
     fun oplatyTelefon() { show(withBills); rule.onNodeWithText("Opłaty").performScrollTo().performClick(); rule.onNodeWithText("DO ZAPŁATY").assertIsDisplayed() }
+
+    @Test
+    fun przeglady() {
+        val d = LocalDate.of(2026, 12, 21)
+        var ui by mutableStateOf(withBills.copy(settings = withBills.settings.copy(checks = listOf(
+            Bill(1, "Przegląd auta", 14900, d.plusDays(12), 12), Bill(2, "Ubezpieczenie auta", 98000, d.plusDays(25), 12), Bill(3, "Przegląd pompy ciepła", null, d.plusDays(140), 12),
+            Bill(4, "Kominiarz", null, d.plusDays(250), 12, paid = listOf(Paid(d.minusDays(115), d.minusDays(116), 20000))),
+        ))))
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live) }
+        shot("panel-dom-przeglady")
+        rule.onNodeWithText("za 12 dni").performClick()
+        shot("ekran-przeglady")
+        // przeglad zrobiony wczesniej: rok liczy sie od dzis albo od starego terminu
+        rule.onAllNodesWithText("Zrobione")[0].performClick()
+        shot("panel-przeglady-termin")
+        rule.onNodeWithText("Od poprzedniego terminu: 2 stycznia 2028").assertIsDisplayed()
+        rule.onNodeWithText("Od dziś: 21 grudnia 2027").performClick()
+        assertEquals(d.plusYears(1), ui.settings.checks[0].due)
+        rule.onNodeWithText("Od dziś", substring = true).assertDoesNotExist()
+        rule.onAllNodesWithText("Cofnij")[0].performScrollTo().performClick()
+        assertEquals(d.plusDays(12), ui.settings.checks[0].due)
+        // gotowe nazwy
+        rule.onNodeWithText("Dodaj termin").performScrollTo().performClick()
+        shot("panel-przeglady-nowy")
+        rule.onNodeWithText("Kominiarz").performClick()
+        rule.onNodeWithText("Zapisz").performScrollTo().performClick()
+        assertEquals("Kominiarz" to 12, ui.settings.checks.last().let { it.name to it.every })
+        assertEquals(4, ui.settings.bills.size)
+    }
+
+    /** Odlegly przeglad nie zajmuje miejsca na ekranie Dom. */
+    @Test
+    fun przegladyDaleko() {
+        show(state.copy(settings = state.settings.copy(checks = listOf(Bill(1, "Kominiarz", null, LocalDate.of(2027, 3, 1), 12)))))
+        rule.onNodeWithText("Kominiarz").assertDoesNotExist()
+    }
 
     @Test
     fun oplatyUstawienia() {

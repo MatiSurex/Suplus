@@ -69,7 +69,7 @@ import kotlin.math.roundToInt
 private val ICONS = mapOf(
     Tab.HOME to { Icons.Home }, Tab.GATES to { Icons.Garage }, Tab.SHUTTERS to { Icons.Blind }, Tab.CLIMATE to { Icons.Thermo },
     Tab.LIGHTS to { Icons.Bulb }, Tab.POWER to { Icons.Plug }, Tab.SENSORS to { Icons.Eye }, Tab.OTHER to { Icons.Sliders }, Tab.SCENES to { Icons.Play }, Tab.GROUPS to { Icons.Layers },
-    Tab.CAMERAS to { ROOM_ICONS.getValue("camera").value }, Tab.PUMP to { Icons.Flame }, Tab.WASTE to { ROOM_ICONS.getValue("trash").value }, Tab.BILLS to { Icons.Bill },
+    Tab.CAMERAS to { ROOM_ICONS.getValue("camera").value }, Tab.PUMP to { Icons.Flame }, Tab.WASTE to { ROOM_ICONS.getValue("trash").value }, Tab.BILLS to { Icons.Bill }, Tab.CHECKS to { Icons.Todo },
 )
 
 /** Pozycja lewego paska: zakladka albo pomieszczenie. */

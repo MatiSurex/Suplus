@@ -54,6 +54,8 @@ Integracje → Wywóz śmieci → **Wczytaj harmonogram PDF**. Panel rozpoznaje 
 
 Zakładka Opłaty to lista rachunków z terminami i kalendarz miesiąca. Najbliższą opłatę widać na ekranie Dom, a panel przypomina o niej przed terminem. Rachunki są zapisane tylko na tablecie.
 
+Zakładka Przeglądy działa tak samo dla rzadkich terminów: przeglądów i ubezpieczeń aut, pompy ciepła czy kominiarza. Przypomina 30 dni wcześniej.
+
 ### Kamery UniFi Protect i pompa ciepła NIBE
 
 Oba dodatki działają w sieci domowej, bez chmury i bez Home Assistant. Włączysz je w **Integracje**, a na pasku pojawią się nowe zakładki.

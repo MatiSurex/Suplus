@@ -1,5 +1,9 @@
 # Co się zmieniło
 
+## 0.10.0
+- **Przeglądy:** nowa zakładka na przeglądy i ubezpieczenia auta, przegląd pompy ciepła, kominiarza i inne rzadkie terminy, z powtarzaniem do 5 lat. Po „Zrobione” wybierasz, czy następny termin liczyć od dziś, czy od poprzedniego.
+- Panel przypomina 30 dni i tydzień przed terminem. Kafelek na ekranie Dom pojawia się dopiero, gdy termin jest blisko.
+
 ## 0.9.0
 - **Opłaty:** nowa zakładka z rachunkami i kalendarzem. Rachunek ma nazwę, kwotę, termin i powtarzanie (od co miesiąc do co rok albo jednorazowo). „Zapłacone” przesuwa go na następny termin, a „Cofnij” naprawia pomyłkę.
 - **Najbliższa opłata na ekranie Dom:** kafelek bez kwoty; pomarańczowy przed terminem, czerwony po terminie.

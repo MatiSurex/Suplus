@@ -15,8 +15,13 @@ data class Bill(val id: Long, val name: String, val cents: Long?, val due: Local
     /** Jednorazowy i juz zaplacony. */
     val done get() = every == 0 && paid.isNotEmpty()
 
-    fun pay(today: LocalDate) = copy(due = if (every == 0) due else next(due), paid = (paid + Paid(due, today, cents)).takeLast(KEEP))
-    fun undo() = paid.lastOrNull()?.let { copy(due = it.due, paid = paid.dropLast(1)) } ?: this
+    /** [fresh] = nastepny termin liczony od dzis, a nie od poprzedniego terminu, np. po przegladzie auta. */
+    fun pay(today: LocalDate, fresh: Boolean = false): Bill {
+        val from = if (fresh) copy(day = today.dayOfMonth) else this
+        return from.copy(due = nextDue(today, fresh), paid = (paid + Paid(due, today, cents)).takeLast(KEEP))
+    }
+    fun nextDue(today: LocalDate, fresh: Boolean): LocalDate = if (every == 0) due else if (fresh) copy(day = today.dayOfMonth).next(today) else next(due)
+    fun undo() = paid.lastOrNull()?.let { p -> copy(due = p.due, day = if (p.due.dayOfMonth == minOf(day, p.due.lengthOfMonth())) day else p.due.dayOfMonth, paid = paid.dropLast(1)) } ?: this
     fun move(to: LocalDate) = if (to == due) this else copy(due = to, day = to.dayOfMonth)
 
     private fun next(d: LocalDate): LocalDate = YearMonth.from(d).plusMonths(every.toLong()).let { it.atDay(minOf(day, it.lengthOfMonth())) }
@@ -34,6 +39,8 @@ data class Bill(val id: Long, val name: String, val cents: Long?, val due: Local
 
 val BILL_EVERY = listOf(1 to "co miesiąc", 2 to "co 2 miesiące", 3 to "co kwartał", 6 to "co pół roku", 12 to "co rok", 0 to "jednorazowo")
 
+val CHECK_EVERY = listOf(12 to "co rok", 24 to "co 2 lata", 36 to "co 3 lata", 60 to "co 5 lat", 6 to "co pół roku", 3 to "co kwartał", 0 to "jednorazowo")
+
 fun unpaid(l: List<Bill>): List<Bill> = l.filter { !it.done }.sortedWith(compareBy({ it.due }, { it.name.lowercase() }))
 
 fun billDays(due: LocalDate, today: LocalDate): String {
@@ -49,7 +56,7 @@ fun parseMoney(s: String): Long? {
 
 fun money(cents: Long): String = (cents / 100).toString().reversed().chunked(3).joinToString("\u00a0").reversed() + "," + "%02d".format(cents % 100) + "\u00a0zł"
 
-/** Przypomnienia, ktore wypadly po dniu [told] i najpozniej [today]: [before] dni przed terminem, w dniu terminu i dzien po nim. */
-fun billReminders(l: List<Bill>, before: Int, told: LocalDate, today: LocalDate): List<Pair<Bill, String>> = unpaid(l).filter { b ->
-    listOf(b.due.minusDays(before.toLong()), b.due, b.due.plusDays(1)).any { it > told && it <= today }
-}.map { b -> b to if (b.due < today) "Termin minął: ${billDays(b.due, today)}." else "Termin płatności: ${inDays(b.due, today)}." }
+/** Przypomnienia, ktore wypadly po dniu [told] i najpozniej [today]: [before] dni przed terminem (przy dluzszym takze tydzien), w dniu terminu i dzien po nim. */
+fun billReminders(l: List<Bill>, before: Int, told: LocalDate, today: LocalDate, what: String = "Termin płatności"): List<Pair<Bill, String>> = unpaid(l).filter { b ->
+    listOf(b.due.minusDays(before.toLong()), b.due.minusDays(minOf(before, 7).toLong()), b.due, b.due.plusDays(1)).any { it > told && it <= today }
+}.map { b -> b to if (b.due < today) "Termin minął: ${billDays(b.due, today)}." else "$what: ${inDays(b.due, today)}." }

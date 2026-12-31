@@ -32,13 +32,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.lector81.suplus.Settings
 import io.github.lector81.suplus.core.BILL_EVERY
 import io.github.lector81.suplus.core.Bill
+import io.github.lector81.suplus.core.CHECK_EVERY
 import io.github.lector81.suplus.core.billDays
 import io.github.lector81.suplus.core.money
 import io.github.lector81.suplus.core.parseMoney
@@ -50,17 +53,36 @@ private val MONTH_NAMES = listOf("Styczeń", "Luty", "Marzec", "Kwiecień", "Maj
 
 private fun billColor(due: LocalDate, today: LocalDate, before: Int) = if (due < today) C.Red else if (due <= today.plusDays(before.toLong())) C.Orange else C.Blue
 
-/** Kafelek na ekranie Dom: najblizsza oplata, bez kwoty, bo ekran widza tez goscie. */
+/** Dwie listy terminow na tej samej stronie: oplaty i przeglady. */
+internal class Book(
+    val list: (Settings) -> List<Bill>, val put: Settings.(List<Bill>) -> Settings, val before: (Settings) -> Int, val every: List<Pair<Int, String>>, val icon: () -> ImageVector,
+    val tile: String, val open: String, val empty: String, val clear: String, val done: String, val last: String, val add: String, val fresh: String, val form: String, val hint: String,
+    val sum: String, val ready: List<String> = emptyList(), val ask: Boolean = false /* od kiedy liczyc nastepny termin */,
+)
+
+internal val BILLS = Book(
+    { it.bills }, { copy(bills = it) }, { it.billsBefore }, BILL_EVERY, { Icons.Bill }, "OPŁATA", "DO ZAPŁATY", "Dodaj pierwszy rachunek, np. prąd, wodę albo internet.", "Wszystko zapłacone.",
+    "Zapłacone", "OSTATNIO ZAPŁACONE", "Dodaj rachunek", "NOWY RACHUNEK", "RACHUNEK", "Nazwa, np. Prąd", "Do zapłaty w tym miesiącu",
+)
+internal val CHECKS = Book(
+    { it.checks }, { copy(checks = it) }, { it.checksBefore }, CHECK_EVERY, { Icons.Todo }, "PRZEGLĄDY", "NADCHODZĄCE", "Dodaj pierwszy termin, np. przegląd auta, OC albo kominiarza.", "Wszystko zrobione.",
+    "Zrobione", "OSTATNIO ZROBIONE", "Dodaj termin", "NOWY TERMIN", "TERMIN", "Nazwa, np. Przegląd auta", "Koszty w tym miesiącu",
+    listOf("Przegląd auta", "Ubezpieczenie auta", "Przegląd pompy ciepła", "Kominiarz", "Przegląd klimatyzacji", "Ubezpieczenie domu"), ask = true,
+)
+
+private fun LocalDate.short(today: LocalDate) = "$dayOfMonth ${MONTHS[monthValue - 1]}" + if (year != today.year) " $year" else ""
+
+/** Kafelek na ekranie Dom: najblizsza oplata albo przeglad, bez kwoty, bo ekran widza tez goscie. */
 @Composable
-internal fun BillTile(ui: UiState, modifier: Modifier = Modifier, open: () -> Unit) {
+internal fun BillTile(ui: UiState, book: Book, modifier: Modifier = Modifier, open: () -> Unit) {
     val today = ui.now.toLocalDate()
-    val list = unpaid(ui.settings.bills)
+    val list = unpaid(book.list(ui.settings))
     val b = list.firstOrNull() ?: return
     val more = list.count { it.due == b.due } - 1
-    val color = billColor(b.due, today, ui.settings.billsBefore)
-    HomeTile(Icons.Bill, color, "otwórz opłaty", modifier, open) {
+    val color = billColor(b.due, today, book.before(ui.settings))
+    HomeTile(book.icon(), color, "otwórz terminy", modifier, open) {
         Column(Modifier.weight(1f)) {
-            Txt("OPŁATA · ${dayText(b.due)}", T.s16, C.Mut, lines = 1)
+            Txt("${book.tile} · ${dayText(b.due)}", T.s16, C.Mut, lines = 1)
             Txt(b.name + if (more > 0) " i jeszcze $more" else "", T.s20, lines = 1)
         }
         Txt(billDays(b.due, today), T.s20, if (color == C.Blue) C.Fg else color, lines = 1)
@@ -68,48 +90,58 @@ internal fun BillTile(ui: UiState, modifier: Modifier = Modifier, open: () -> Un
 }
 
 @Composable
-internal fun BillsPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) {
+internal fun BillsPage(ui: UiState, book: Book, actions: Actions, ask: (Question) -> Unit) {
     val today = ui.now.toLocalDate()
+    val before = book.before(ui.settings)
     var editing by remember { mutableStateOf<Bill?>(null) }
     var month by remember { mutableStateOf(YearMonth.from(today)) }
     var picked by remember { mutableStateOf<LocalDate?>(null) }
-    val save = { f: (List<Bill>) -> List<Bill> -> actions.change { it.copy(bills = f(it.bills)) } }
+    val save = { f: (List<Bill>) -> List<Bill> -> actions.change { book.run { it.put(f(list(it))) } } }
     val replace = { id: Long, f: (Bill) -> Bill -> save { l -> l.map { if (it.id == id) f(it) else it } } }
+    val pay = { b: Bill ->
+        val a = b.nextDue(today, false)
+        val c = b.nextDue(today, true)
+        if (!book.ask || a == c) replace(b.id) { it.pay(today) }
+        else ask(Question(b.name, "Od kiedy liczyć następny termin?", "", listOf(
+            "Od dziś: ${c.dayOfMonth} ${MONTHS[c.monthValue - 1]} ${c.year}" to { replace(b.id) { it.pay(today, true) } },
+            "Od poprzedniego terminu: ${a.dayOfMonth} ${MONTHS[a.monthValue - 1]} ${a.year}" to { replace(b.id) { it.pay(today) } },
+        )) {})
+    }
     BackHandler(editing != null) { editing = null }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         editing?.let { b ->
-            return@Column BillForm(b, today, { editing = null }, {
-                ask(Question("Usunąć „${b.name}”?", "Zniknie też historia zapłat tego rachunku.", "Usuń") { save { l -> l.filter { it.id != b.id } }; editing = null })
+            return@Column BillForm(b, book, today, { editing = null }, {
+                ask(Question("Usunąć „${b.name}”?", "Zniknie też historia tego wpisu.", "Usuń") { save { l -> l.filter { it.id != b.id } }; editing = null })
             }) { n -> save { l -> if (l.any { it.id == n.id }) l.map { if (it.id == n.id) n else it } else l + n }; editing = null }
         }
-        val bills = ui.settings.bills
+        val bills = book.list(ui.settings)
         val open = unpaid(bills)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(Modifier.weight(1.25f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Card("DO ZAPŁATY") {
-                    if (open.isEmpty()) Txt(if (bills.isEmpty()) "Dodaj pierwszy rachunek, np. prąd, wodę albo internet." else "Wszystko zapłacone.", T.s20, if (bills.isEmpty()) C.Mut else C.Green)
+                Card(book.open) {
+                    if (open.isEmpty()) Txt(if (bills.isEmpty()) book.empty else book.clear, T.s20, if (bills.isEmpty()) C.Mut else C.Green)
                     for (b in open) Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "zmień") { editing = b }.heightIn(min = 60.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        val color = billColor(b.due, today, ui.settings.billsBefore)
+                        val color = billColor(b.due, today, before)
                         Box(Modifier.size(14.dp).background(color, CircleShape))
                         Column(Modifier.weight(1f)) {
                             Txt(b.name, T.s20, lines = 1)
-                            Txt("${b.due.dayOfMonth} ${MONTHS[b.due.monthValue - 1]} · ${billDays(b.due, today)}", T.s16, if (color == C.Blue) C.Mut else color, lines = 1)
+                            Txt("${b.due.short(today)} · ${billDays(b.due, today)}", T.s16, if (color == C.Blue) C.Mut else color, lines = 1)
                         }
                         b.cents?.let { Txt(money(it), T.s20, lines = 1) }
-                        Btn({ replace(b.id) { it.pay(today) } }, Modifier.height(48.dp), "Zapłacone", label = "Zapłacone: ${b.name}", style = T.s16)
+                        Btn({ pay(b) }, Modifier.height(48.dp), book.done, label = "${book.done}: ${b.name}", style = T.s16)
                     }
-                    Btn({ editing = Bill(System.currentTimeMillis(), "", null, picked?.takeIf { it >= today } ?: today, 1) }, Modifier.height(52.dp), "Dodaj rachunek", bg = C.Acc, fg = C.OnAcc)
+                    Btn({ editing = Bill(System.currentTimeMillis(), "", null, picked?.takeIf { it >= today } ?: today, book.every[0].first) }, Modifier.height(52.dp), book.add, bg = C.Acc, fg = C.OnAcc)
                 }
                 val paid = bills.mapNotNull { b -> b.paid.lastOrNull()?.let { b to it } }.sortedByDescending { it.second.on }.take(8)
-                if (paid.isNotEmpty()) Card("OSTATNIO ZAPŁACONE") {
+                if (paid.isNotEmpty()) Card(book.last) {
                     for ((b, p) in paid) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         Icon(Icons.Check, null, Modifier.size(16.dp), tint = C.Green)
                         Column(Modifier.weight(1f)) {
                             Txt(b.name, T.s20, lines = 1)
-                            Txt("${p.on.dayOfMonth} ${MONTHS[p.on.monthValue - 1]}, termin ${p.due.dayOfMonth} ${MONTHS[p.due.monthValue - 1]}", T.s16, C.Mut, lines = 1)
+                            Txt("${p.on.short(today)}, termin ${p.due.short(today)}", T.s16, C.Mut, lines = 1)
                         }
                         p.cents?.let { Txt(money(it), T.s16, C.Mut, lines = 1) }
                         Btn({ replace(b.id) { it.undo() } }, Modifier.height(44.dp), "Cofnij", label = "Cofnij: ${b.name}", style = T.s16)
@@ -121,7 +153,7 @@ internal fun BillsPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) {
                     val due = bills.mapNotNull { b -> b.dueIn(month)?.let { b to it } }.sortedBy { it.second }
                     val paid = bills.flatMap { b -> b.paid.filter { YearMonth.from(it.due) == month }.map { b to it } }
                     MonthGrid(month, { month = it; picked = null }, today, picked, { d ->
-                        due.filter { it.second == d }.map { billColor(d, today, ui.settings.billsBefore) } + paid.filter { it.second.due == d }.map { C.Green }
+                        due.filter { it.second == d }.map { billColor(d, today, before) } + paid.filter { it.second.due == d }.map { C.Green }
                     }) { picked = if (picked == it) null else it }
                     val day = picked
                     val rows = due.map { (b, d) -> Triple(d, b.name, b.cents) }.filter { day == null || it.first == day }
@@ -129,11 +161,11 @@ internal fun BillsPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) {
                     if (day != null) {
                         Txt(dayText(day), T.s16, C.Mut)
                         for ((_, n, c) in rows) DayRow(n, c, C.Fg)
-                        for ((_, n, c) in gone) DayRow("$n, zapłacone", c, C.Green)
+                        for ((_, n, c) in gone) DayRow("$n, ${book.done.lowercase()}", c, C.Green)
                         if (rows.isEmpty() && gone.isEmpty()) Txt("Brak opłat.", T.s20, C.Mut)
                     } else {
-                        DayRow("Do zapłaty w tym miesiącu", rows.sumOf { it.third ?: 0 }, C.Fg)
-                        if (gone.isNotEmpty()) DayRow("Zapłacone", gone.sumOf { it.third ?: 0 }, C.Green)
+                        DayRow(book.sum, rows.sumOf { it.third ?: 0 }, C.Fg)
+                        if (gone.isNotEmpty()) DayRow(book.done, gone.sumOf { it.third ?: 0 }, C.Green)
                         val none = rows.count { it.third == null }
                         if (none > 0) Txt("Bez wpisanej kwoty: $none", T.s16, C.Mut)
                     }
@@ -179,7 +211,7 @@ private fun MonthGrid(month: YearMonth, onMonth: (YearMonth) -> Unit, today: Loc
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BillForm(b: Bill, today: LocalDate, close: () -> Unit, remove: () -> Unit, save: (Bill) -> Unit) = Card(if (b.name.isEmpty()) "NOWY RACHUNEK" else "RACHUNEK") {
+private fun BillForm(b: Bill, book: Book, today: LocalDate, close: () -> Unit, remove: () -> Unit, save: (Bill) -> Unit) = Card(if (b.name.isEmpty()) book.fresh else book.form) {
     var name by remember { mutableStateOf(b.name) }
     var sum by remember { mutableStateOf(b.cents?.let { money(it).removeSuffix("\u00a0zł") } ?: "") }
     var every by remember { mutableStateOf(b.every) }
@@ -188,15 +220,16 @@ private fun BillForm(b: Bill, today: LocalDate, close: () -> Unit, remove: () ->
     var wrong by remember { mutableStateOf("") }
     val done = {
         val cents = parseMoney(sum)
-        wrong = if (name.isBlank()) "Wpisz nazwę rachunku." else if (sum.isNotBlank() && cents == null) "Wpisz kwotę cyframi, np. 129,90." else ""
+        wrong = if (name.isBlank()) "Wpisz nazwę." else if (sum.isNotBlank() && cents == null) "Wpisz kwotę cyframi, np. 129,90." else ""
         if (wrong.isEmpty()) save(b.copy(name = name.trim(), cents = cents, every = every).move(due))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
         Column(Modifier.weight(1.25f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Field("Nazwa, np. Prąd", name, KeyboardType.Text) { name = it.take(40) }
+            if (b.name.isEmpty() && book.ready.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { for (t in book.ready) Option(t, name == t) { name = t } }
+            Field(book.hint, name, KeyboardType.Text) { name = it.take(40) }
             Field("Kwota w zł, możesz zostawić puste", sum, KeyboardType.Decimal, done) { sum = it.take(14) }
             Txt("Powtarzanie", T.s16, C.Mut)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { for ((n, t) in BILL_EVERY) Option(t, every == n) { every = n } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { for ((n, t) in book.every) Option(t, every == n) { every = n } }
             if (wrong.isNotEmpty()) Txt(wrong, T.s20, C.Red)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Btn(done, Modifier.weight(1f).height(56.dp), "Zapisz", bg = C.Acc, fg = C.OnAcc)
@@ -220,4 +253,15 @@ internal fun BillsSetup(ui: UiState, actions: Actions) = Card("OPŁATY") {
     Switch("Kafelek na ekranie Dom", s.billsHome, "Pokazuje najbliższą opłatę, bez kwoty.") { v -> actions.change { it.copy(billsHome = v) } }
     Switch("Przypomnienia", s.billsRemind, "Powiadomienie w panelu przed terminem, w dniu terminu i dzień po nim, od 8:00. Panel musi być włączony.") { v -> actions.change { it.copy(billsRemind = v) } }
     Line("Ile dni wcześniej", "Od tego dnia opłata jest też pomarańczowa.") { for (n in listOf(1, 3, 5, 7)) Option("$n", s.billsBefore == n) { actions.change { it.copy(billsBefore = n) } } }
+}
+
+@Composable
+internal fun ChecksSetup(ui: UiState, actions: Actions) = Card("PRZEGLĄDY") {
+    val s = ui.settings
+    Txt("Przeglądy i ubezpieczenia dodajesz w zakładce Przeglądy. Są zapisane tylko na tym urządzeniu, bez kopii: odinstalowanie aplikacji je usunie.", T.s16, C.Mut)
+    Switch("Zakładka Przeglądy", s.checksTab, "Wyłączenie chowa zakładkę i kafelek, terminy zostają.") { v -> actions.change { it.copy(checksTab = v) } }
+    if (!s.checksTab) return@Card
+    Switch("Kafelek na ekranie Dom", s.checksHome, "Pojawia się dopiero, gdy termin jest blisko albo minął.") { v -> actions.change { it.copy(checksHome = v) } }
+    Switch("Przypomnienia", s.checksRemind, "Powiadomienie w panelu przed terminem, na tydzień przed, w dniu terminu i dzień po nim, od 8:00. Panel musi być włączony.") { v -> actions.change { it.copy(checksRemind = v) } }
+    Line("Ile dni wcześniej", "Od tego dnia widać kafelek.") { for (n in listOf(7, 14, 30, 60)) Option("$n", s.checksBefore == n) { actions.change { it.copy(checksBefore = n) } } }
 }

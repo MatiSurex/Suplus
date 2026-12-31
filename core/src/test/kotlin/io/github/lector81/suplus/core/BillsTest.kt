@@ -24,6 +24,19 @@ class BillsTest {
         assertEquals(Bill.KEEP, (1..40).fold(bill("2027-01-31", 1)) { x, _ -> x.pay(d("2027-01-01")) }.paid.size)
     }
 
+    /** Przeglad auta zrobiony wczesniej: rok od dnia przegladu. */
+    @Test
+    fun odDzis() {
+        val b = bill("2027-01-31", 12)
+        val c = b.pay(d("2027-01-12"), fresh = true)
+        assertEquals(d("2028-01-12") to 12, c.due to c.day)
+        assertEquals(b, c.undo())
+        val feb = b.copy(due = d("2027-02-28"))                                   // dzien 31 przezywa cofniecie
+        assertEquals(31, feb.pay(d("2027-02-28")).undo().day)
+        assertEquals(listOf("Termin: za 30 dni.", "Termin: za 7 dni."), listOf(1, 24).map { n -> LocalDate.of(2027, 1, n).let { billReminders(listOf(b), 30, it.minusDays(1), it, "Termin").single().second } })
+        assertEquals(emptyList(), billReminders(listOf(b), 30, d("2027-01-01"), d("2027-01-02")))
+    }
+
     @Test
     fun jednorazowy() {
         val b = bill("2027-01-10", 0).pay(d("2027-01-09"))

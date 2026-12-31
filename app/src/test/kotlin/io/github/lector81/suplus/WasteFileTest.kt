@@ -62,9 +62,10 @@ class WasteFileTest {
         val app = RuntimeEnvironment.getApplication()
         val d = LocalDate.of(2027, 1, 31)
         val l = listOf(Bill(1, "Prąd, \"dom\"", 12990, d, 2, paid = listOf(Paid(d.minusMonths(2), d, 100), Paid(d.minusMonths(1), d, null))), Bill(2, "Woda", null, d.withDayOfMonth(28), 1, day = 31))
-        SettingsStore(app).update { it.copy(bills = l, billsBefore = 7) }
+        SettingsStore(app).update { it.copy(bills = l, billsBefore = 7, checks = l.take(1), checksBefore = 60) }
         assertEquals(l, SettingsStore(app).value.bills)
         assertEquals(7, SettingsStore(app).value.billsBefore)
+        assertEquals(l.take(1) to 60, SettingsStore(app).value.let { it.checks to it.checksBefore })
         assertEquals(emptyList<Bill>(), BillsFile.read("zepsute"))
         assertEquals(l.drop(1), BillsFile.read(BillsFile.write(l).replace("2027-01-31\",\"e\":2", "x\",\"e\":2")))
     }

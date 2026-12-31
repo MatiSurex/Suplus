@@ -47,6 +47,11 @@ data class Settings(
     val billsHome: Boolean = true,                           // najblizsza oplata na ekranie glownym
     val billsRemind: Boolean = true,
     val billsBefore: Int = 3,                                // ile dni przed terminem przypomniec
+    val checks: List<Bill> = emptyList(),                    // przeglady i ubezpieczenia
+    val checksTab: Boolean = true,
+    val checksHome: Boolean = true,                          // kafelek, gdy termin jest blisko
+    val checksRemind: Boolean = true,
+    val checksBefore: Int = 30,
 
     // kanaly
     val favourites: List<Int> = emptyList(),                 // ekran glowny w kolejnosci
@@ -202,6 +207,11 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("billsd", s.billsHome)
             putBoolean("billsr", s.billsRemind)
             putInt("billsb", s.billsBefore)
+            putString("checks", BillsFile.write(s.checks))
+            putBoolean("checkst", s.checksTab)
+            putBoolean("checksd", s.checksHome)
+            putBoolean("checksr", s.checksRemind)
+            putInt("checksb", s.checksBefore)
             putBoolean("setup", s.setupDone)
             putString("fav", s.favourites.joinToString(","))
             putBoolean("favown", s.homePicked)
@@ -356,6 +366,11 @@ class SettingsStore(context: Context) : PinStore {
             billsHome = prefs.getBoolean("billsd", true),
             billsRemind = prefs.getBoolean("billsr", true),
             billsBefore = prefs.getInt("billsb", 3),
+            checks = BillsFile.read(prefs.getString("checks", "") ?: ""),
+            checksTab = prefs.getBoolean("checkst", true),
+            checksHome = prefs.getBoolean("checksd", true),
+            checksRemind = prefs.getBoolean("checksr", true),
+            checksBefore = prefs.getInt("checksb", 30),
             setupDone = prefs.getBoolean("setup", false),
             favourites = ids("fav"),
             homePicked = prefs.getBoolean("favown", false),
