@@ -6,10 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,6 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import io.github.lector81.suplus.core.Waste
 import io.github.lector81.suplus.core.WasteKind
@@ -46,36 +48,48 @@ internal fun wasteColor(w: Waste): Color = when (w.kind()) {
     WasteKind.OTHER -> C.Mut
 }
 
-private fun dayText(d: LocalDate) = "${DAYS[d.dayOfWeek.value - 1]}, ${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}"
+internal fun dayText(d: LocalDate) = "${DAYS[d.dayOfWeek.value - 1]}, ${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}"
 
 @Composable
-private fun Names(l: List<Waste>, big: Boolean, modifier: Modifier = Modifier) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (big) 22.dp else 16.dp)) {
-    for (w in l) Row(Modifier.weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(if (big) 18.dp else 14.dp).background(wasteColor(w), CircleShape))
-        Txt(w.title(), if (big) T.s24 else T.s20, lines = 1)
+private fun Names(l: List<Waste>, style: TextStyle, modifier: Modifier = Modifier) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (style == T.s24) 22.dp else 14.dp)) {
+    // zweza sie tylko ostatnia nazwa
+    for ((i, w) in l.withIndex()) Row(if (i == l.lastIndex) Modifier.weight(1f, fill = false) else Modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(if (style == T.s24) 18.dp else 14.dp).background(wasteColor(w), CircleShape))
+        Txt(w.title(), style, lines = 1)
     }
 }
 
-/** Kafelek na ekranie Dom: zawsze najblizszy wywoz. */
+/** Szeroki, niski kafelek na ekranie Dom. */
 @Composable
-internal fun WasteTile(ui: UiState, open: () -> Unit) {
-    val today = ui.now.toLocalDate()
-    val next = wasteDays(ui.settings.waste, today).firstOrNull()
+internal fun HomeTile(icon: ImageVector, tint: Color, label: String, modifier: Modifier, open: () -> Unit, content: @Composable RowScope.() -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Row(
-        Modifier.fillMaxWidth().ring(shape).clip(shape).background(C.Card).clickable(onClickLabel = "otwórz harmonogram") { open() }.heightIn(min = 72.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+        modifier.ring(shape).clip(shape).background(C.Card).clickable(onClickLabel = label) { open() }.height(76.dp).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Icon(ROOM_ICONS.getValue("trash").value, null, Modifier.size(28.dp), tint = next?.let { wasteColor(it.second[0]) } ?: C.TabOff)
-        if (next == null) Txt(OVER, T.s20, C.Orange, Modifier.weight(1f))
-        else {
+        Icon(icon, null, Modifier.size(28.dp), tint = tint)
+        content()
+    }
+}
+
+/** Kafelek na ekranie Dom: zawsze najblizszy wywoz. [narrow] = obok stoi drugi kafelek. */
+@Composable
+internal fun WasteTile(ui: UiState, narrow: Boolean, modifier: Modifier = Modifier, open: () -> Unit) {
+    val today = ui.now.toLocalDate()
+    val next = wasteDays(ui.settings.waste, today).firstOrNull()
+    HomeTile(ROOM_ICONS.getValue("trash").value, next?.let { wasteColor(it.second[0]) } ?: C.TabOff, "otwórz harmonogram", modifier, open) {
+        if (next == null) return@HomeTile Txt(OVER, if (narrow) T.s16 else T.s20, C.Orange, Modifier.weight(1f), lines = 2)
+        if (narrow) Column(Modifier.weight(1f)) {
+            Txt("WYWÓZ · ${dayText(next.first)}", T.s16, C.Mut, lines = 1)
+            Names(next.second, T.s16, Modifier.padding(top = 4.dp))
+        } else {
             Column(Modifier.width(250.dp)) {
                 Txt("NAJBLIŻSZY WYWÓZ", T.s16, C.Mut, lines = 1)
                 Txt(dayText(next.first), T.s20, lines = 1)
             }
-            Names(next.second, false, Modifier.weight(1f))
-            Txt(inDays(next.first, today), T.s24, if (next.first == today) C.Green else C.Fg, lines = 1)
+            Names(next.second, T.s20, Modifier.weight(1f))
         }
+        Txt(inDays(next.first, today), if (narrow) T.s20 else T.s24, if (next.first == today) C.Green else C.Fg, lines = 1)
     }
 }
 
@@ -91,12 +105,12 @@ internal fun WastePage(ui: UiState) {
                 Txt(dayText(day).replaceFirstChar { it.uppercase() }, T.s36, modifier = Modifier.weight(1f), lines = 1)
                 Txt(inDays(day, today), T.s36, if (day == today) C.Green else C.Fg, lines = 1)
             }
-            Names(kinds, true)
+            Names(kinds, T.s24)
         }
         if (days.size > 1) Card("NASTĘPNE") {
             for ((d, l) in days.drop(1)) Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Txt(dayText(d), T.s20, modifier = Modifier.width(290.dp), lines = 1)
-                Names(l, false, Modifier.weight(1f))
+                Names(l, T.s20, Modifier.weight(1f))
                 Txt(inDays(d, today), T.s16, C.Mut, lines = 1)
             }
         } else Txt("To ostatni termin w harmonogramie. Wczytaj nowy: Integracje → Wywóz śmieci.", T.s16, C.Mut, Modifier.padding(horizontal = 20.dp))

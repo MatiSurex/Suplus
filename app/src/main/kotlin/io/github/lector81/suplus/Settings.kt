@@ -3,6 +3,7 @@ package io.github.lector81.suplus
 import android.content.Context
 import android.util.Base64
 import androidx.core.content.edit
+import io.github.lector81.suplus.core.Bill
 import io.github.lector81.suplus.core.Waste
 import io.github.lector81.suplus.core.DoorSensors
 import io.github.lector81.suplus.core.Measure
@@ -41,6 +42,11 @@ data class Settings(
     val waste: List<Waste> = emptyList(),                    // harmonogram wywozu smieci
     val wasteHome: Boolean = true,                           // najblizszy wywoz na ekranie glownym
     val wasteNote: String = "",                              // czego nie udalo sie odczytac z ostatniego pliku
+    val bills: List<Bill> = emptyList(),                     // rachunki
+    val billsTab: Boolean = true,
+    val billsHome: Boolean = true,                           // najblizsza oplata na ekranie glownym
+    val billsRemind: Boolean = true,
+    val billsBefore: Int = 3,                                // ile dni przed terminem przypomniec
 
     // kanaly
     val favourites: List<Int> = emptyList(),                 // ekran glowny w kolejnosci
@@ -191,6 +197,11 @@ class SettingsStore(context: Context) : PinStore {
             putString("waste", WasteFile.write(s.waste))
             putBoolean("wasted", s.wasteHome)
             putString("wasten", s.wasteNote)
+            putString("bills", BillsFile.write(s.bills))
+            putBoolean("billst", s.billsTab)
+            putBoolean("billsd", s.billsHome)
+            putBoolean("billsr", s.billsRemind)
+            putInt("billsb", s.billsBefore)
             putBoolean("setup", s.setupDone)
             putString("fav", s.favourites.joinToString(","))
             putBoolean("favown", s.homePicked)
@@ -295,6 +306,11 @@ class SettingsStore(context: Context) : PinStore {
         get() = prefs.getInt("palarm", 0)
         set(v) = prefs.edit { putInt("palarm", v) }
 
+    /** Dzien, do ktorego przypomniano o oplatach (LocalDate). */
+    var billsTold: String
+        get() = prefs.getString("billstold", "") ?: ""
+        set(v) = prefs.edit { putString("billstold", v) }
+
     /** Od kiedy kanaly sa offline (Offline.save). */
     var offline: String
         get() = prefs.getString("offline", "") ?: ""
@@ -335,6 +351,11 @@ class SettingsStore(context: Context) : PinStore {
             waste = WasteFile.read(prefs.getString("waste", "") ?: ""),
             wasteHome = prefs.getBoolean("wasted", true),
             wasteNote = prefs.getString("wasten", "") ?: "",
+            bills = BillsFile.read(prefs.getString("bills", "") ?: ""),
+            billsTab = prefs.getBoolean("billst", true),
+            billsHome = prefs.getBoolean("billsd", true),
+            billsRemind = prefs.getBoolean("billsr", true),
+            billsBefore = prefs.getInt("billsb", 3),
             setupDone = prefs.getBoolean("setup", false),
             favourites = ids("fav"),
             homePicked = prefs.getBoolean("favown", false),

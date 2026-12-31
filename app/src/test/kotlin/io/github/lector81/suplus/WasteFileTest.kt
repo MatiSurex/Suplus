@@ -6,6 +6,8 @@ import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
+import io.github.lector81.suplus.core.Bill
+import io.github.lector81.suplus.core.Paid
 import io.github.lector81.suplus.core.Waste
 import io.github.lector81.suplus.core.readWaste
 import org.junit.Assert.assertEquals
@@ -53,5 +55,17 @@ class WasteFileTest {
         val l = listOf(Waste("a", "", listOf(LocalDate.of(2027, 1, 1)), on = false))
         SettingsStore(RuntimeEnvironment.getApplication()).update { it.copy(waste = l) }
         assertEquals(l, SettingsStore(RuntimeEnvironment.getApplication()).value.waste)
+    }
+
+    @Test
+    fun rachunki() {
+        val app = RuntimeEnvironment.getApplication()
+        val d = LocalDate.of(2027, 1, 31)
+        val l = listOf(Bill(1, "Prąd, \"dom\"", 12990, d, 2, paid = listOf(Paid(d.minusMonths(2), d, 100), Paid(d.minusMonths(1), d, null))), Bill(2, "Woda", null, d.withDayOfMonth(28), 1, day = 31))
+        SettingsStore(app).update { it.copy(bills = l, billsBefore = 7) }
+        assertEquals(l, SettingsStore(app).value.bills)
+        assertEquals(7, SettingsStore(app).value.billsBefore)
+        assertEquals(emptyList<Bill>(), BillsFile.read("zepsute"))
+        assertEquals(l.drop(1), BillsFile.read(BillsFile.write(l).replace("2027-01-31\",\"e\":2", "x\",\"e\":2")))
     }
 }

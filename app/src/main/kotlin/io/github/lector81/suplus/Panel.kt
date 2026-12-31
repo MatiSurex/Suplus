@@ -1,5 +1,6 @@
 package io.github.lector81.suplus
 
+import io.github.lector81.suplus.core.billReminders
 import io.github.lector81.suplus.core.readWaste
 import io.github.lector81.suplus.core.mergeWaste
 import io.github.lector81.suplus.core.withDoors
@@ -512,6 +513,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
             var second = 0
             while (true) {
                 warnTick()
+                billTick()
                 if (second++ % 5 == 0) chargeTick()
                 weather.tick()
                 if (link.value.link == Link.OK) settings.value.let { s ->
@@ -709,6 +711,19 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         sound.stop()
         warnTick()
     }
+
+    /** Raz dziennie, od 8:00: oplaty z bliskim terminem. */
+    private fun billTick() {
+        val now = java.time.LocalDateTime.now()
+        val today = now.toLocalDate()
+        if (now.hour < 8 || billsDay == today) return
+        billsDay = today
+        val told = runCatching { java.time.LocalDate.parse(store.billsTold) }.getOrNull()?.takeIf { it <= today } ?: today.minusDays(1)
+        store.billsTold = "$today"
+        val s = settings.value
+        if (s.billsTab && s.billsRemind) announce(billReminders(s.bills, s.billsBefore, told, today).map { (b, t) -> Notice(System.currentTimeMillis(), 0, 0, b.name, t) })
+    }
+    private var billsDay: java.time.LocalDate? = null
 
     private fun warnTick() {
         val s = settings.value

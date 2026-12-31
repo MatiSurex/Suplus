@@ -1,5 +1,10 @@
 # Co się zmieniło
 
+## 0.9.0
+- **Opłaty:** nowa zakładka z rachunkami i kalendarzem. Rachunek ma nazwę, kwotę, termin i powtarzanie (od co miesiąc do co rok albo jednorazowo). „Zapłacone” przesuwa go na następny termin, a „Cofnij” naprawia pomyłkę.
+- **Najbliższa opłata na ekranie Dom:** kafelek bez kwoty; pomarańczowy przed terminem, czerwony po terminie.
+- **Przypomnienia o opłatach** w powiadomieniach panelu: przed terminem, w dniu terminu i dzień po nim. Ustawisz je w Integracje → Opłaty.
+
 ## 0.8.1
 - **Harmonogram na cały rok:** poprawiony odczyt pól, w których daty zajmują kilka linii. Wersja 0.8.0 gubiła w nich część terminów. Po aktualizacji wczytaj plik PDF jeszcze raz.
 

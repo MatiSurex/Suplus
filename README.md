@@ -50,6 +50,10 @@ na jednym, dużym ekranie: na ścianie, na biurku albo na starym tablecie z szuf
 
 Integracje → Wywóz śmieci → **Wczytaj harmonogram PDF**. Panel rozpoznaje tabelę z kolumną „Frakcja” i miesiącami, taką jak w harmonogramach COM-D. Najbliższy wywóz widać na ekranie Dom i w zakładce Śmieci. Plik nie opuszcza tabletu.
 
+### Opłaty
+
+Zakładka Opłaty to lista rachunków z terminami i kalendarz miesiąca. Najbliższą opłatę widać na ekranie Dom, a panel przypomina o niej przed terminem. Rachunki są zapisane tylko na tablecie.
+
 ### Kamery UniFi Protect i pompa ciepła NIBE
 
 Oba dodatki działają w sieci domowej, bez chmury i bez Home Assistant. Włączysz je w **Integracje**, a na pasku pojawią się nowe zakładki.

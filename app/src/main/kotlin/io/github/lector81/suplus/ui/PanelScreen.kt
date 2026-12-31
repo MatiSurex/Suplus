@@ -3,6 +3,7 @@ package io.github.lector81.suplus.ui
 import io.github.lector81.suplus.ChartData
 import io.github.lector81.suplus.ShareState
 import androidx.compose.ui.geometry.Offset
+import io.github.lector81.suplus.core.unpaid
 import io.github.lector81.suplus.core.CounterRef
 import io.github.lector81.suplus.core.withPeriod
 import io.github.lector81.suplus.core.Period
@@ -247,8 +248,9 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                 val cameras = ui.settings.hasCameras
                 val pump = ui.settings.hasPump
                 val waste = ui.settings.waste.isNotEmpty()
-                val tabs = remember(ui.channels, hidden, byRoom, scenes, groups, cameras, pump, waste) {
-                    (if (byRoom) setOf(Tab.HOME, Tab.PANEL) else visibleTabs(ui.channels, hidden)) + listOfNotNull(Tab.SCENES.takeIf { scenes }, Tab.GROUPS.takeIf { groups }, Tab.CAMERAS.takeIf { cameras }, Tab.PUMP.takeIf { pump }, Tab.WASTE.takeIf { waste })
+                val bills = ui.settings.billsTab
+                val tabs = remember(ui.channels, hidden, byRoom, scenes, groups, cameras, pump, waste, bills) {
+                    (if (byRoom) setOf(Tab.HOME, Tab.PANEL) else visibleTabs(ui.channels, hidden)) + listOfNotNull(Tab.SCENES.takeIf { scenes }, Tab.GROUPS.takeIf { groups }, Tab.CAMERAS.takeIf { cameras }, Tab.PUMP.takeIf { pump }, Tab.WASTE.takeIf { waste }, Tab.BILLS.takeIf { bills })
                 }
                 val rooms = remember(ui.channels, hidden, byRoom) { if (byRoom) roomsOf(ui.channels, hidden) else emptyList() }
                 if (tab !in tabs && (tab != Tab.ROOM || rooms.none { it.id == room })) tab = Tab.HOME
@@ -297,13 +299,18 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                             else if (tab == Tab.CAMERAS) CamerasPage(ui, actions, camera == null) { camera = it }
                             else if (tab == Tab.PUMP) PumpPage(ui, actions)
                             else if (tab == Tab.WASTE) WastePage(ui)
+                            else if (tab == Tab.BILLS) BillsPage(ui, actions) { question = it }
                             else if (boxed) {
                                 val film = ui.settings.showsCamerasHome && ui.cameras.list.isNotEmpty()
                                 val bins = waste && ui.settings.wasteHome
-                                BoxesPage(ui, here!!, env, home, if (tab == Tab.HOME && (film || bins) && !home.editing) ({
+                                val pay = bills && ui.settings.billsHome && unpaid(ui.settings.bills).isNotEmpty()
+                                BoxesPage(ui, here!!, env, home, if (tab == Tab.HOME && (film || bins || pay) && !home.editing) ({
                                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                         if (film) CamerasStrip(ui, camera == null, { tab = Tab.CAMERAS }) { camera = it }
-                                        if (bins) WasteTile(ui) { tab = Tab.WASTE }
+                                        if (bins || pay) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                            if (bins) WasteTile(ui, pay, Modifier.weight(1f)) { tab = Tab.WASTE }
+                                            if (pay) BillTile(ui, Modifier.weight(1f)) { tab = Tab.BILLS }
+                                        }
                                     }
                                 }) else null)
                             }

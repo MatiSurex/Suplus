@@ -95,13 +95,13 @@ import java.time.ZoneId
 enum class Page(val title: String) {
     LAYOUT("Boksy i kafelki"), CHANNELS("Kanały"), WEATHER("Pogoda"), CONFIRM("Potwierdzenia"), VOICE("Głos"), NOTICES("Powiadomienia"), WARNING("Ostrzeżenia"),
     DISPLAY("Ekran"), SOUND("Dźwięk"), BATTERY("Bateria"), STATUS("Stan i aktualizacja"), ACCOUNT("Konto SUPLA"),
-    CAMERAS("Kamery UniFi"), PUMP("Pompa NIBE"), WASTE("Wywóz śmieci")
+    CAMERAS("Kamery UniFi"), PUMP("Pompa NIBE"), WASTE("Wywóz śmieci"), BILLS("Opłaty")
 }
 
 /** Glowne dzialy ustawien; w kazdym kilka stron. */
 enum class PageGroup(val title: String, val pages: List<Page>) {
     LOOK("Wygląd", listOf(Page.LAYOUT, Page.CHANNELS, Page.WEATHER)), CONTROL("Sterowanie", listOf(Page.CONFIRM, Page.VOICE)), ALARMS("Alarmy", listOf(Page.NOTICES, Page.WARNING)),
-    DEVICE("Urządzenie", listOf(Page.DISPLAY, Page.SOUND, Page.BATTERY)), HOUSE("Integracje", listOf(Page.CAMERAS, Page.PUMP, Page.WASTE)), SYSTEM("System", listOf(Page.STATUS, Page.ACCOUNT))
+    DEVICE("Urządzenie", listOf(Page.DISPLAY, Page.SOUND, Page.BATTERY)), HOUSE("Integracje", listOf(Page.CAMERAS, Page.PUMP, Page.WASTE, Page.BILLS)), SYSTEM("System", listOf(Page.STATUS, Page.ACCOUNT))
 }
 
 private val DIM = listOf(0, 15, 30, 60, 120, 180, 300, 600, 900, 1800, 3600)
@@ -145,6 +145,7 @@ fun SettingsScreen(ui: UiState, actions: Actions, start: Page, onPick: () -> Uni
                 Page.CAMERAS -> CamerasSetup(ui, actions)
                 Page.PUMP -> PumpSetup(ui, actions)
                 Page.WASTE -> WasteSetup(ui, actions)
+                Page.BILLS -> BillsSetup(ui, actions)
                 Page.CHANNELS, Page.NOTICES -> Unit
             }
         }
@@ -919,6 +920,6 @@ internal fun ChannelSwitches(v: ChannelView, ui: UiState, actions: Actions) = Co
 }
 
 @Composable
-private fun Option(text: String, on: Boolean, onClick: () -> Unit) = Btn(
+internal fun Option(text: String, on: Boolean, onClick: () -> Unit) = Btn(
     onClick, Modifier.height(44.dp), text, style = T.s16, bg = if (on) C.Acc else C.Btn, fg = if (on) C.OnAcc else C.Fg, pad = PaddingValues(horizontal = 16.dp),
 )

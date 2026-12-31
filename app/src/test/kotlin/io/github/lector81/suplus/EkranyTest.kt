@@ -1,5 +1,7 @@
 package io.github.lector81.suplus
 
+import io.github.lector81.suplus.core.Paid
+import io.github.lector81.suplus.core.Bill
 import io.github.lector81.suplus.core.Waste
 import io.github.lector81.suplus.core.Series
 import io.github.lector81.suplus.core.chartEdges
@@ -2055,6 +2057,81 @@ class EkranyTest {
     fun harmonogramSieSkonczyl() {
         show(withWaste.copy(now = withWaste.now.plusDays(60)))
         rule.onNodeWithText("Harmonogram się skończył", substring = true).assertIsDisplayed()
+    }
+
+    private val withBills = LocalDate.of(2026, 12, 21).let { d ->
+        withWaste.copy(settings = withWaste.settings.copy(bills = listOf(
+            Bill(1, "Prąd", 24360, d.plusDays(2), 2), Bill(2, "Internet", 7900, d.plusDays(9), 1, paid = listOf(Paid(d.minusDays(21), d.minusDays(22), 7900))),
+            Bill(3, "Woda", null, d.minusDays(3), 3), Bill(4, "Ubezpieczenie domu", 123450, d.plusDays(40), 12),
+        )))
+    }
+
+    @Test
+    fun oplaty() {
+        var ui by mutableStateOf(withBills)
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live) }
+        shot("panel-dom-oplaty")
+        rule.onNodeWithText("3 dni po terminie").assertIsDisplayed()
+        rule.onNodeWithText("Woda").performClick()
+        rule.onNodeWithText("DO ZAPŁATY").assertIsDisplayed()
+        shot("ekran-oplaty")
+        rule.onNodeWithText("Bez wpisanej kwoty: 1").assertExists()
+        rule.onAllNodesWithText("Zapłacone")[0].performClick()
+        assertEquals(LocalDate.of(2027, 3, 18), ui.settings.bills[2].due)
+        rule.onAllNodesWithText("Cofnij")[0].performScrollTo().performClick()
+        assertEquals(LocalDate.of(2026, 12, 18), ui.settings.bills[2].due)
+        rule.onNodeWithContentDescription("23 grudnia").performScrollTo().performClick()
+        rule.onNodeWithText("środa, 23 grudnia").assertExists()
+        // zmiana i usuniecie
+        rule.onAllNodesWithText("Internet")[0].performScrollTo().performClick()
+        shot("panel-oplaty-rachunek")
+        rule.onNodeWithText("79,00").performTextReplacement("abc")
+        rule.onNodeWithText("Zapisz").performScrollTo().performClick()
+        rule.onNodeWithText("Wpisz kwotę", substring = true).assertExists()
+        rule.onNodeWithText("abc").performTextReplacement("89,5")
+        rule.onNodeWithText("Zapisz").performScrollTo().performClick()
+        assertEquals(8950L, ui.settings.bills[1].cents)
+        rule.onAllNodesWithText("Internet")[0].performScrollTo().performClick()
+        rule.onNodeWithText("Usuń").performScrollTo().performClick()
+        rule.onAllNodesWithText("Usuń").onLast().performClick()
+        assertEquals(listOf(1L, 3L, 4L), ui.settings.bills.map { it.id })
+    }
+
+    @Test
+    fun oplatyDodawanie() {
+        var ui by mutableStateOf(state)
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live) }
+        rule.onNodeWithText("OPŁATA ·", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Opłaty").performClick()
+        rule.onNodeWithText("Dodaj rachunek").performClick()
+        rule.onNodeWithText("Zapisz").performScrollTo().performClick()
+        rule.onNodeWithText("Wpisz nazwę rachunku.").assertExists()
+        rule.onNodeWithText("Nazwa, np. Prąd").performTextInput("Gaz")
+        rule.onNodeWithText("co kwartał").performClick()
+        rule.onNodeWithContentDescription("Następny miesiąc").performClick()
+        rule.onNodeWithContentDescription("15 stycznia").performScrollTo().performClick()
+        rule.onNodeWithText("Zapisz").performScrollTo().performClick()
+        val b = ui.settings.bills.single()
+        assertEquals(listOf("Gaz", null, LocalDate.of(2027, 1, 15), 3, 15), listOf(b.name, b.cents, b.due, b.every, b.day))
+    }
+
+    @Test
+    @Config(qualifiers = "w914dp-h411dp-land-420dpi")
+    fun oplatyTelefon() { show(withBills); rule.onNodeWithText("Opłaty").performScrollTo().performClick(); rule.onNodeWithText("DO ZAPŁATY").assertIsDisplayed() }
+
+    @Test
+    fun oplatyUstawienia() {
+        var ui by mutableStateOf(withBills)
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.BILLS) }
+        shot("panel-oplaty-ustawienia")
+        rule.onNodeWithText("7").performClick()
+        assertEquals(7, ui.settings.billsBefore)
+        rule.onNodeWithContentDescription("Zakładka Opłaty").performClick()
+        rule.onNodeWithText("Kafelek na ekranie Dom").assertDoesNotExist()
+        assertEquals(4, ui.settings.bills.size)
     }
 
     @Test
