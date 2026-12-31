@@ -39,6 +39,33 @@ class WasteTest {
         assertNull(readWaste(emptyList()))
     }
 
+    /** Waskie kolumny calego roku: pola lamia sie na linie, daty sa u gory wiersza, a nazwa posrodku. */
+    @Test
+    fun polaWKilkuLiniach() {
+        page.clear()
+        listOf("Frakcja", "Częstotliwość", "Dzień", "Tydz.", "lis 2026", "gru 2026", "sty 2027").forEachIndexed { i, s -> put(cols[i], 90f, s) }
+        fun cell(i: Int, y: Float, vararg l: String) = l.forEachIndexed { n, t -> put(cols[i], y + 11 * n, t) }
+        cell(0, 104f, "szkło"); cell(4, 104f, "20"); cell(6, 104f, "15")
+        cell(0, 134.5f, "zmieszane"); cell(4, 118f, "06, 13,", "20, 27"); cell(5, 118f, "04, 11,", "18, 29(za", "25 gru),", "31"); cell(6, 118f, "08")
+        cell(0, 181.5f, "bio"); cell(4, 165f, "07"); cell(5, 165f, "05, 12,", "19, 30-TNP", "(za 25", "gru)"); cell(6, 165f, "09, 16,", "23")
+        cell(0, 212f, "papier"); cell(4, 212f, "14"); cell(6, 212f, "02, 30")
+        put(610f, 500f, "Strona 1/1")
+        val p = readWaste(listOf(page))!!
+        assertEquals(emptyList(), p.skipped)
+        val want = listOf("szkło" to "11-20 01-15", "zmieszane" to "11-06 11-13 11-20 11-27 12-04 12-11 12-18 12-29 12-31 01-08", "bio" to "11-07 12-05 12-12 12-19 12-30 01-09 01-16 01-23", "papier" to "11-14 01-02 01-30")
+        assertEquals(want, p.list.map { w -> w.name to w.dates.joinToString(" ") { "$it".drop(5) } })
+    }
+
+    /** Dwa pola w jednym miejscu: nie wiadomo, ktore jest wlasciwe, wiec panel to zglasza. */
+    @Test
+    fun niejasnePole() {
+        table(listOf("szkło", "", "", "", "06", "05", ""))
+        put(cols[4], 115f, "13")
+        val p = readWaste(listOf(page))!!
+        assertEquals(listOf("szkło, lis 2026"), p.skipped)
+        assertEquals(listOf(d("2026-12-05")), p.list[0].dates)
+    }
+
     @Test
     fun zlyDzien() = assertEquals(listOf("szkło, lis 2026"), readWaste(listOf(table(listOf("szkło", "", "", "", "31", "05", ""))))!!.skipped)
 

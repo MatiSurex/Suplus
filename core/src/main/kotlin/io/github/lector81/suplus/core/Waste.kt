@@ -72,29 +72,60 @@ fun readWaste(pages: List<List<Glyph>>): WastePlan? {
         // wiersze wyznacza kolumna z nazwa frakcji; stopka jest daleko pod tabela
         val rows = ArrayList<Float>()
         for (l in lines(below.filter { it.text.isNotBlank() && it.mid in h.name })) {
-            if (rows.isNotEmpty() && l[0].y - rows.last() > 2.5f * (rows[0] - top)) break
+            if (rows.isNotEmpty() && l[0].y - rows.last() > maxOf(100f, 2.5f * (rows[0] - top))) break
             rows += l[0].y
         }
-        val reach = (rows.zipWithNext { a, b -> b - a }.minOrNull() ?: 14f) * 0.5f
-        for (y in rows) {
-            val row = below.filter { kotlin.math.abs(it.y - y) < reach }
-            fun cell(r: ClosedFloatingPointRange<Float>) = row.filter { it.mid in r }.sortedBy { it.x }.joinToString("") { it.text }.replace(Regex("\\s+"), " ").trim()
-            val name = cell(h.name)
+        if (rows.isEmpty()) continue
+        val end = rows.last() + maxOf(100f, 2.5f * (rows[0] - top))
+        fun nearest(y: Float) = rows.indices.minBy { kotlin.math.abs(rows[it] - y) }
+        // W wysokim wierszu nazwa stoi posrodku, a daty zaczynaja sie u gory. O wierszu decyduje wiec najwyzsze z pol, ktore zaczynaja sie na tej samej wysokosci.
+        val cells = h.months.flatMapIndexed { m, (_, r) -> cells(below.filter { it.y < end && it.mid in r }, m) }.sortedBy { it.top }
+        val found = HashMap<Pair<Int, Int>, MutableList<Cell>>()
+        var i = 0
+        while (i < cells.size) {
+            val same = cells.drop(i).takeWhile { it.top - cells[i].top < 3f }
+            val row = nearest(same.maxBy { it.bottom - it.top }.let { (it.top + it.bottom) / 2 })
+            for (c in same) found.getOrPut(row to c.month) { ArrayList() } += c
+            i += same.size
+        }
+        for ((n, _) in rows.withIndex()) {
+            fun words(r: ClosedFloatingPointRange<Float>) = lines(below.filter { it.y < end && it.mid in r && nearest(it.y) == n }).joinToString(" ") { l -> text(l) }.trim()
+            val name = words(h.name)
             val dates = ArrayList<LocalDate>()
-            for ((first, r) in h.months) {
-                val t = cell(r).replace(Regex("\\([^)]*\\)?"), "").replace(" ", "")
-                if (t.isEmpty()) continue
-                val days = if (DAYS.matches(t)) t.split(',').map { it.takeWhile(Char::isDigit).toInt() } else emptyList()
+            for ((m, month) in h.months.withIndex()) {
+                val first = month.first
+                val here = found[n to m] ?: continue
+                val t = here[0].text.replace(Regex("\\([^)]*\\)"), "").replace(" ", "")
+                val days = if (here.size == 1 && DAYS.matches(t)) t.split(',').map { it.takeWhile(Char::isDigit).toInt() } else emptyList()
                 if (days.isEmpty() || days.any { it !in 1..first.lengthOfMonth() }) skipped += "$name, ${MONTHS[first.monthValue - 1]} ${first.year}"
                 else dates += days.map(first::withDayOfMonth)
             }
-            if (dates.isNotEmpty()) list += Waste(name, cell(h.note), dates.distinct().sorted())
+            if (dates.isNotEmpty()) list += Waste(name, words(h.note), dates.distinct().sorted())
         }
     }
     if (list.isEmpty()) return null
     // przy dwoch wierszach tej samej frakcji zabudowa wielorodzinna (bloki) jest na poczatku wylaczona
     val houses = list.filter { "jednorodzin" in plain(it.note) }.map { it.name }.toSet()
     return WastePlan(list.map { if (it.name in houses && "wielorodzin" in plain(it.note)) it.copy(on = false) else it }, from!!, to!!, skipped)
+}
+
+/** Pole z datami, takze w kilku liniach. */
+private class Cell(val month: Int, val top: Float, val bottom: Float, val text: String)
+
+private fun text(line: List<Glyph>) = line.sortedBy { it.x }.joinToString("") { it.text }.replace(Regex("\\s+"), " ").trim()
+
+/** Linia nalezy do pola powyzej, gdy tamto urwalo sie na przecinku, myslniku albo w nawiasie. */
+private fun cells(column: List<Glyph>, month: Int): List<Cell> {
+    val out = ArrayList<Cell>()
+    for (l in lines(column)) {
+        val t = text(l)
+        if (t.isEmpty()) continue
+        val y = l[0].y
+        val p = out.lastOrNull()
+        val more = p != null && y - p.bottom < 30f && (p.text.endsWith(',') || p.text.endsWith('-') || p.text.count { it == '(' } > p.text.count { it == ')' } || t.startsWith("("))
+        if (more) out[out.lastIndex] = Cell(month, p!!.top, y, p.text + " " + t) else out += Cell(month, y, y, t)
+    }
+    return out
 }
 
 private class Header(val name: ClosedFloatingPointRange<Float>, val note: ClosedFloatingPointRange<Float>, val months: List<Pair<LocalDate, ClosedFloatingPointRange<Float>>>)

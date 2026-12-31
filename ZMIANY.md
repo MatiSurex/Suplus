@@ -1,5 +1,8 @@
 # Co się zmieniło
 
+## 0.8.1
+- **Harmonogram na cały rok:** poprawiony odczyt pól, w których daty zajmują kilka linii. Wersja 0.8.0 gubiła w nich część terminów. Po aktualizacji wczytaj plik PDF jeszcze raz.
+
 ## 0.8.0
 - **Wywóz śmieci:** kafelek na ekranie Dom zawsze pokazuje najbliższy wywóz, a zakładka Śmieci wszystkie następne terminy.
 - **Harmonogram z pliku PDF:** wczytasz go w Integracje → Wywóz śmieci. Panel czyta tabelę na tablecie, bez internetu. Działa z harmonogramami w układzie COM-D (frakcje w wierszach, miesiące w kolumnach).

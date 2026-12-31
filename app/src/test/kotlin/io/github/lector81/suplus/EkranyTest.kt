@@ -2000,11 +2000,11 @@ class EkranyTest {
     /** Bez wykrytej kamery nie ma ani karty, ani bledu, ale panel dalej jej szuka. */
     @Test
     fun kameryNaEkranieDomBezPolaczenia() {
-        show(withCameras.copy(cameras = CamerasState(error = "nie można połączyć z 192.168.1.21")))
+        show(withCameras.copy(cameras = CamerasState(error = "nie można połączyć z 192.168.1.10")))
         rule.waitForIdle()
         assertEquals("", filmed)
         rule.onNodeWithText("KAMERY").assertDoesNotExist()
-        rule.onNodeWithText("nie można połączyć z 192.168.1.21").assertDoesNotExist()
+        rule.onNodeWithText("nie można połączyć z 192.168.1.10").assertDoesNotExist()
         rule.onNodeWithContentDescription("Kamera Podjazd").assertDoesNotExist()
     }
 
