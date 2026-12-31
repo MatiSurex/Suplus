@@ -77,6 +77,7 @@ class MainActivity : ComponentActivity() {
             val icons by panel.cloud.icons.collectAsState()
             val cameras by panel.cameras.flow.collectAsState()
             val pump by panel.pump.flow.collectAsState()
+            val motion by panel.cameras.motion.collectAsState()
             val wake by panel.wake.collectAsState()
             val voice by panel.voiceState.collectAsState()
             var now by androidx.compose.runtime.remember { mutableStateOf(LocalDateTime.now()) }
@@ -113,7 +114,7 @@ class MainActivity : ComponentActivity() {
 
             PanelScreen(
                 UiState(
-                    mic = panel.mic, cameras = cameras, live = panel.cameras, pump = pump, settings = settings, link = link, channels = channels, warnings = warnings, message = message, update = update,
+                    mic = panel.mic, cameras = cameras, live = panel.cameras, motion = motion, pump = pump, settings = settings, link = link, channels = channels, warnings = warnings, message = message, update = update,
                     connecting = connecting, setupError = setupError, now = now, lastTouch = lastTouch,
                     blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME, lastExit = panel.lastExit, battery = battery,
                     voice = voice, weather = weather, cities = cities, scenes = scenes, groups = groups, away = away, charts = charts, asleep = dimmed, speech = speech, notices = notices, popup = popup, usage = usage, icons = icons, share = share, canUndo = canUndo,
@@ -247,6 +248,7 @@ class MainActivity : ComponentActivity() {
         override fun chart(what: Pair<io.github.lector81.suplus.core.CounterRef, io.github.lector81.suplus.core.ChartKey>?) { panel.cloud.viewed = what }
         override fun watchMic(on: Boolean) = panel.watchMic(on)
         override fun cameras(what: String?) = panel.cameras.view(what)
+        override fun wakeScreen() = touched()
         override fun trustConsole() = panel.cameras.trust()
         override fun pump(r: io.github.lector81.suplus.core.NibeReg, raw: Int) = panel.pump.set(r, raw)
         override fun readNotices() = panel.readNotices()
@@ -388,6 +390,8 @@ class BootReceiver : BroadcastReceiver() {
         val store = SettingsStore(context)
         val s = store.value
         val open = if (intent.action == Intent.ACTION_BOOT_COMPLETED) s.autostart else (store.takeReopen() || s.autostart) && s.reopen
+        // po wlaczeniu telefonu kamery sa pilnowane bez otwierania panelu
+        if (!open && MotionService.wanted(context, s)) MotionService.start(context)
         if (!open) return
         runCatching { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             .onFailure { Log.w("Suplus", "autostart", it) }

@@ -38,6 +38,8 @@ data class Settings(
     val camHost: String = "",                                // konsola UniFi Protect, takze z portem
     val camKey: String = "",                                 // klucz jej lokalnego API
     val camHome: Boolean = true,                             // kamery takze na gorze ekranu glownego
+    val camMotion: Int = 1,                                  // ruch przed kamerami: 0 = nie, 1 = kazdy, 2 = tylko osoby, pojazdy itp.
+    val camAway: Boolean = true,                             // takze przy zamknietym panelu
     val pumpHost: String = "",                               // bramka NibeGW pompy ciepla
     val waste: List<Waste> = emptyList(),                    // harmonogram wywozu smieci
     val wasteHome: Boolean = true,                           // najblizszy wywoz na ekranie glownym
@@ -200,6 +202,8 @@ class SettingsStore(context: Context) : PinStore {
             putString("camh", s.camHost)
             putString("camk", s.camKey)
             putBoolean("camd", s.camHome)
+            putInt("camm", s.camMotion)
+            putBoolean("cama", s.camAway)
             putString("pumph", s.pumpHost)
             putString("waste", WasteFile.write(s.waste))
             putBoolean("wasted", s.wasteHome)
@@ -364,6 +368,8 @@ class SettingsStore(context: Context) : PinStore {
             camHost = prefs.getString("camh", "") ?: "",
             camKey = prefs.getString("camk", "") ?: "",
             camHome = prefs.getBoolean("camd", d.camHome),
+            camMotion = prefs.getInt("camm", d.camMotion),
+            camAway = prefs.getBoolean("cama", d.camAway),
             pumpHost = prefs.getString("pumph", "") ?: "",
             waste = WasteFile.read(prefs.getString("waste", "") ?: ""),
             wasteHome = prefs.getBoolean("wasted", true),

@@ -1,5 +1,12 @@
 package io.github.lector81.suplus
 
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CoroutineStart
+import io.github.lector81.suplus.core.SocketRefused
+import io.github.lector81.suplus.core.EventSocket
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -71,7 +78,11 @@ fun consoleAddress(s: String): Pair<String, Int>? {
  * Kamery z konsoli UniFi Protect: lista, adresy strumieni i zdjecia z lokalnego API, bez chmury. Zdjecia sa tylko tam, gdzie film nie idzie. Pobiera tylko to, co jest na ekranie.
  * Obrazy zostaja w pamieci. Metody wolac na glownym watku.
  */
-class CameraSource(private val store: SettingsStore, private val scope: CoroutineScope) : LiveSource {
+class CameraSource(
+    private val store: SettingsStore, private val scope: CoroutineScope,
+    private val local: () -> Boolean = { true },             // czy jest siec, w ktorej moze byc konsola
+    private val onMotion: (Camera, Seen) -> Unit = { _, _ -> },
+) : LiveSource {
     private val state = MutableStateFlow(CamerasState())
     val flow: StateFlow<CamerasState> get() = state
     private val pins = object : PinStore {
@@ -139,6 +150,7 @@ class CameraSource(private val store: SettingsStore, private val scope: Coroutin
         place = s.camHost to s.camKey
         state.value = CamerasState()
         restart()
+        relisten()
     }
 
     fun trust() {
@@ -146,6 +158,78 @@ class CameraSource(private val store: SettingsStore, private val scope: Coroutin
         store.forgetCertificate("unifi:$host")
         store.forgetCertificate("unifi-film:$host")
         restart()
+        relisten()
+    }
+
+    // ---- ruch ----
+    private val motionState = MutableStateFlow(MotionState())
+    val motion: StateFlow<MotionState> get() = motionState
+    private var listening = false
+    private var ear: Job? = null
+    private val kick = Channel<Unit>(Channel.CONFLATED)
+
+    fun listen(on: Boolean) {
+        if (on == listening) return
+        listening = on
+        relisten()
+    }
+
+    /** Wrocila siec: nie czeka do konca przerwy. */
+    fun retryNow() { kick.trySend(Unit) }
+
+    private fun relisten() {
+        ear?.cancel()
+        ear = null
+        motionState.value = motionState.value.copy(state = "", ok = false)
+        val s = store.value
+        if (listening && s.hasCameras) ear = scope.launch { hear(s.camHost, s.camKey) }
+    }
+
+    private suspend fun hear(address: String, key: String) {
+        val (host, port) = consoleAddress(address) ?: return
+        val head = mapOf("X-API-KEY" to key)
+        val known = LinkedHashSet<String>()
+        var pause = 0L
+        fun tell(text: String, ok: Boolean = false) { motionState.value = motionState.value.copy(state = text, ok = ok) }
+        while (true) {
+            if (pause > 0) withTimeoutOrNull(pause) { kick.receive() }
+            pause = (pause * 2).coerceIn(5_000L, 60_000L)
+            // pierwsze polaczenie, ktore zapamietuje certyfikat, nalezy do ekranu, a nie do nasluchu w obcej sieci
+            if (!local() || pins.get(host) == null) { tell("Czeka na sieć domową."); continue }
+            var refused = ""
+            try {
+                val cameras = withContext(Dispatchers.IO) { LocalHttps(pins, port).get(host, "$API/cameras", head) }.let { r -> if (r.code !in 200..299) throw SocketRefused(r.code) else parseCameras(String(r.body)) }.associateBy { it.id }
+                coroutineScope {
+                    val socket = withContext(Dispatchers.IO) { EventSocket.open(pins, host, port, "$API/subscribe/events", head) }
+                    // czekanie na dane przerywa tylko zamkniecie gniazda
+                    val closer = launch(Dispatchers.IO, CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { runCatching { socket.close() } } }
+                    tell("Nasłuch ruchu działa.", ok = true)
+                    pause = 5_000L
+                    try {
+                        while (true) {
+                            val x = parseMotion(withContext(Dispatchers.IO) { socket.next() } ?: break) ?: continue
+                            val camera = cameras[x.camera] ?: continue
+                            if (!known.add("${x.event} ${x.smart.isNotEmpty()}")) continue
+                            if (known.size > 200) known.remove(known.first())
+                            val mode = store.value.camMotion
+                            if (mode == 0 || mode == 2 && x.smart.isEmpty()) continue
+                            motionState.value = motionState.value.let { it.copy(seq = it.seq + 1, camera = camera.id, at = System.currentTimeMillis()) }
+                            onMotion(camera, x)
+                        }
+                    } finally { closer.cancel() }
+                }
+            } catch (e: SocketRefused) {
+                refused = when (e.code) {
+                    401, 403 -> "Konsola nie przyjęła klucza API."
+                    404 -> "Ta wersja UniFi Protect nie podaje zdarzeń. Zaktualizuj aplikację Protect."
+                    else -> "Konsola odpowiedziała kodem ${e.code}."
+                }
+            } catch (_: IOException) {                       // takze obcy certyfikat; pyta o niego ekran kamer
+            } catch (_: JSONException) {
+            } catch (_: IllegalArgumentException) { return }
+            tell(refused.ifEmpty { "Brak połączenia z konsolą, panel spróbuje ponownie." })
+            if (refused.isNotEmpty()) pause = 60_000L
+        }
     }
 
     private fun restart() {

@@ -2167,6 +2167,55 @@ class EkranyTest {
         assertEquals("wczytaj", sent.last())
     }
 
+    /** Ruch: kamera z ekranu Dom na caly ekran na 15 s, kamera tylko z zakladki bez powiekszenia. */
+    @Test
+    fun ruchPrzedKamera() {
+        val many = withCameras.cameras.let { it.copy(list = it.list + Camera("d", "Garaż", true) + Camera("e", "Taras", true)) }
+        var ui by mutableStateOf(withCameras.copy(cameras = many))
+        rule.setContent { PanelScreen(ui, actions) }
+        fun move(id: String) {
+            ui = ui.copy(motion = MotionState(ui.motion.seq + 1, id, System.currentTimeMillis()))
+            androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()   // od razu, a nie w nastepnej klatce
+            rule.mainClock.advanceTimeBy(200)
+        }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        move("e")                                                                 // piata kamera: nie ma jej na ekranie Dom
+        rule.onNodeWithText("Wykryto ruch").assertDoesNotExist()
+        move("a")
+        rule.onNodeWithContentDescription("Ruch: Podjazd").assertIsDisplayed()
+        assertEquals("a", filmed)
+        shot("panel-ruch")
+        rule.mainClock.advanceTimeBy(10_000)
+        move("a")                                                                 // nowy ruch liczy 15 s od poczatku
+        rule.mainClock.advanceTimeBy(10_000)
+        rule.onNodeWithText("Wykryto ruch").assertExists()
+        rule.mainClock.advanceTimeBy(6_000)
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(200)
+        rule.onNodeWithText("Wykryto ruch").assertDoesNotExist()
+        assertEquals("", filmed)
+        move("b")
+        rule.onNodeWithContentDescription("Ruch: Ogród").performClick()            // recznie zamknieta nie wraca od razu
+        rule.mainClock.advanceTimeBy(200)
+        move("b")
+        rule.onNodeWithText("Wykryto ruch").assertDoesNotExist()
+        move("a")
+        rule.onNodeWithText("Wykryto ruch").assertExists()
+    }
+
+    @Test
+    fun ruchNiePrzeszkadza() {
+        var ui by mutableStateOf(withCameras.copy(motion = MotionState(3, "a", System.currentTimeMillis() - 60_000)))
+        rule.setContent { PanelScreen(ui, actions, Tab.PANEL, Page.CAMERAS) }
+        rule.onNodeWithText("Wykryto ruch").assertDoesNotExist()                 // dawny ruch
+        ui = ui.copy(motion = MotionState(4, "a", System.currentTimeMillis(), "Nasłuch ruchu działa.", true))
+        rule.waitForIdle()
+        rule.onNodeWithText("Wykryto ruch").assertDoesNotExist()                 // otwarte ustawienia
+        rule.onNodeWithText("Nasłuch ruchu działa.").performScrollTo().assertIsDisplayed()
+        shot("panel-kamery-ruch")
+    }
+
     /** Dwie kamery: pol szerokosci, a obok staje boks, ktory sie tam miesci. */
     @Test
     fun kamerySzerokosc() {

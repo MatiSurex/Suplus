@@ -1,5 +1,6 @@
 package io.github.lector81.suplus.ui
 
+import io.github.lector81.suplus.MotionState
 import io.github.lector81.suplus.ChartData
 import io.github.lector81.suplus.ShareState
 import androidx.compose.ui.geometry.Offset
@@ -149,6 +150,7 @@ data class UiState(
     val icons: Map<Int, List<ImageBitmap>> = emptyMap(),     // wlasne ikony z SUPLA Cloud
     val cameras: CamerasState = CamerasState(),
     val live: LiveSource? = null,                            // null = same zdjecia
+    val motion: MotionState = MotionState(),                 // ruch przed kamerami
     val pump: PumpState = PumpState(),
 ) {
     /** Liczniki z wybranym okresem pokazuja zuzycie zamiast stanu, a pomiary sa w kolejnosci uzytkownika. */
@@ -199,6 +201,8 @@ interface Actions {
     fun closeShare()
     fun chart(what: Pair<CounterRef, ChartKey>?)              // wykres, ktory jest teraz na ekranie
     fun watchMic(on: Boolean)                                // podglad mikrofonu jest na ekranie
+    /** Rozjasnia przygaszony ekran jak dotkniecie. */
+    fun wakeScreen() {}
     fun cameras(what: String?)                               // co jest na ekranie: null = nic, "" = wszystkie kamery, inaczej jedna
     fun trustConsole()
     fun allowReminders(again: Boolean)                       // zgoda na powiadomienia; again = z przycisku w ustawieniach
@@ -232,6 +236,8 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
     val openBell = { bell = ui.settings.noticesSeen; actions.readNotices() }
     var setup by remember { mutableStateOf(startPage) }       // strona ustawien, ktora jest teraz otwarta
     var camera by remember { mutableStateOf<String?>(null) }  // kamera otwarta z bliska
+    var zoom by remember { mutableStateOf<Pair<Int, String>?>(null) }   // kamera z ruchem na calym ekranie; numer liczy czas od nowa
+    var closed by remember { mutableStateOf("" to 0L) }       // recznie zamknieta: przez minute nie wyskakuje znowu
     var picking by remember { mutableStateOf(false) }         // wybor termometru do gornego paska
     var question by remember { mutableStateOf<Question?>(null) }
     val home = remember { HomeEditor() }
@@ -262,8 +268,21 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                 val items = sideItems(tabs, rooms, ui.settings.sideOrder)
                 val env = TileEnv(ui.settings, ui.now, asking, { question = it }, { lamp = it }, { thermostat = it }, tab == Tab.HOME, ui.weather.takeIf { ui.settings.windowWeather }, hold, if (ui.settings.layoutLock) null else ({ at, id -> home.menu = at?.let { c -> home.root?.localPositionOf(c, Offset(0f, c.size.height.toFloat())) } to id })) { hold(P.SUBJECT_CHANNEL, it) }
                 val here = remember(ui.channels, ui.settings, tab, room) { pageOf(ui, tab, room) }
-                val filmed = if (ui.asleep) null else camera ?: "".takeIf { tab == Tab.CAMERAS || tab == Tab.HOME && ui.settings.showsCamerasHome && !home.editing || tab == Tab.PANEL && setup == Page.CAMERAS }
+                val filmed = if (ui.asleep) null else zoom?.second ?: camera ?: "".takeIf { tab == Tab.CAMERAS || tab == Tab.HOME && ui.settings.showsCamerasHome && !home.editing || tab == Tab.PANEL && setup == Page.CAMERAS }
                 LaunchedEffect(filmed) { actions.cameras(filmed) }
+                LaunchedEffect(ui.motion.seq) {
+                    val (seq, id, at) = ui.motion
+                    val now = System.currentTimeMillis()
+                    // nie przeszkadza w ustawieniach, ukladaniu ekranu, rozmowie z panelem ani gdy kamera jest juz otwarta z bliska
+                    val busy = tab == Tab.PANEL || home.editing || camera != null || question != null || ui.voice != VoiceState.Off || !ui.settings.setupDone
+                    if (seq == 0 || now - at !in 0..5000 || busy || closed.first == id && now - closed.second < 60_000 || homeCameras(ui).none { it.id == id }) return@LaunchedEffect
+                    zoom = seq to id
+                    actions.wakeScreen()
+                }
+                // o zgode na powiadomienia Android pyta raz, gdy wiadomo juz, ze sa kamery
+                val guards = ui.cameras.list.isNotEmpty() && ui.settings.camMotion > 0 && ui.settings.camAway
+                LaunchedEffect(guards) { if (guards) actions.allowReminders(false) }
+                LaunchedEffect(zoom) { if (zoom != null) { delay(MOTION_SHOWN); zoom = null } }
                 LaunchedEffect(here?.key) { home.leave() }
                 LaunchedEffect(ui.settings.layoutLock) { if (ui.settings.layoutLock) home.stop() }
                 BackHandler(tab != Tab.HOME) { tab = Tab.HOME }
@@ -301,7 +320,7 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                             if (tab == Tab.PANEL) key(visit) { SettingsScreen(ui, actions, page, { picking = true }, { tab = Tab.HOME; home.later = true }, actions::shareLook, { setup = it }) { question = it } }
                             else if (tab == Tab.SCENES) ScenesPage(ui, asking, hold)
                             else if (tab == Tab.GROUPS) GroupsPage(ui, asking, hold)
-                            else if (tab == Tab.CAMERAS) CamerasPage(ui, actions, camera == null) { camera = it }
+                            else if (tab == Tab.CAMERAS) CamerasPage(ui, actions, camera == null && zoom == null) { camera = it }
                             else if (tab == Tab.PUMP) PumpPage(ui, actions)
                             else if (tab == Tab.WASTE) WastePage(ui)
                             else if (tab == Tab.BILLS) BillsPage(ui, BILLS, actions) { question = it }
@@ -310,7 +329,7 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                                 val bins = waste && ui.settings.wasteHome
                                 val pay = bills && ui.settings.billsHome && unpaid(ui.settings.bills).isNotEmpty()
                                 val check = checks && ui.settings.checksHome && unpaid(ui.settings.checks).any { it.due <= ui.now.toLocalDate().plusDays(ui.settings.checksBefore.toLong()) }
-                                BoxesPage(ui, here!!, env, home, CameraSlot(camera == null && !home.editing, { tab = Tab.CAMERAS }) { camera = it }, if (tab == Tab.HOME && (bins || pay || check) && !home.editing) ({
+                                BoxesPage(ui, here!!, env, home, CameraSlot(camera == null && zoom == null && !home.editing, { tab = Tab.CAMERAS }) { camera = it }, if (tab == Tab.HOME && (bins || pay || check) && !home.editing) ({
                                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                         // po dwa w wierszu
                                         for (two in listOfNotNull(Tab.WASTE.takeIf { bins }, Tab.BILLS.takeIf { pay }, Tab.CHECKS.takeIf { check }).chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -369,11 +388,14 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                 question?.let { q -> QuestionBox(q) { question = null } }
                 if (ui.warnings.isNotEmpty()) WarningBox(ui.warnings, actions::muteWarning)
             }
+            zoom?.let { (_, id) -> if (ui.warnings.isEmpty()) MotionScreen(id, ui) { closed = id to System.currentTimeMillis(); zoom = null } }
             if (ui.asleep && ui.settings.saver > 0 && ui.warnings.isEmpty()) Saver(ui)
             if (ui.blackout) Box(Modifier.fillMaxSize().background(Color.Black))
         }
     }
 }
+
+private const val MOTION_SHOWN = 15_000L
 
 @Composable
 private fun Header(ui: UiState, onBattery: () -> Unit, onUpdate: () -> Unit, onBell: () -> Unit, onMic: () -> Unit) {

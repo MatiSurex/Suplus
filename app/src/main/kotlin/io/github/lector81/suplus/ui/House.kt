@@ -1,5 +1,7 @@
 package io.github.lector81.suplus.ui
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.activity.compose.BackHandler
 import io.github.lector81.suplus.core.Boxes
 import io.github.lector81.suplus.core.HomeBox
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -149,6 +151,17 @@ internal fun CameraBox(id: String, ui: UiState, actions: Actions, close: () -> U
     }
 }
 
+/** Kamera, ktora zobaczyla ruch, na calym ekranie. Dotkniecie zamyka. */
+@Composable
+internal fun MotionScreen(id: String, ui: UiState, close: () -> Unit) {
+    BackHandler(onBack = close)
+    val c = ui.cameras.list.firstOrNull { it.id == id }
+    Box(Modifier.fillMaxSize().background(Color.Black).clickable(remember { MutableInteractionSource() }, null, onClickLabel = "zamknij", onClick = close).semantics { contentDescription = "Ruch: ${c?.name ?: "kamera"}" }) {
+        if (c != null) CameraImage(c, ui.cameras.shots[id], ui, true, ContentScale.Fit)
+        Txt("Wykryto ruch", T.s24, C.Orange, Modifier.align(Alignment.TopStart).padding(20.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape).padding(horizontal = 20.dp, vertical = 10.dp), lines = 1)
+    }
+}
+
 @Composable
 internal fun CamerasSetup(ui: UiState, actions: Actions) = Card("KAMERY UNIFI PROTECT") {
     val s = ui.settings
@@ -177,6 +190,20 @@ internal fun CamerasSetup(ui: UiState, actions: Actions) = Card("KAMERY UNIFI PR
         Buttons(s.camHost.isNotEmpty(), save) { host = ""; key = ""; actions.change { it.copy(camHost = "", camKey = "") } }
     }
     Switch("Kamery na ekranie Dom", s.camHome, "Boks z kamerami, gdy konsola jest połączona. Jego szerokość zależy od liczby kamer. Przesuniesz go i powiększysz jak inne boksy.") { v -> actions.change { it.copy(camHome = v) } }
+    Line("Powiadamiaj o ruchu", "Kamera z ekranu Dom powiększy się na 15 sekund, a z pozostałych przyjdzie samo powiadomienie. Najwyżej jedno na minutę z każdej kamery.") {
+        for ((v, name) in listOf("Nie", "Każdy ruch", "Osoby i pojazdy").withIndex()) Btn({
+            actions.change { it.copy(camMotion = v) }
+            if (v > 0 && s.camAway) actions.allowReminders(false)
+        }, Modifier.height(48.dp), name, style = T.s16, bg = if (v == s.camMotion) C.Acc else C.Btn, fg = if (v == s.camMotion) C.OnAcc else C.Fg, pad = PaddingValues(horizontal = 18.dp))
+    }
+    if (s.camMotion > 0) {
+        if (s.hasCameras && ui.motion.state.isNotEmpty()) Txt(ui.motion.state, T.s16, if (ui.motion.ok) C.Green else C.Orange)
+        Switch("Także przy zamkniętym panelu", s.camAway, "Działa w domowej sieci. Android pokazuje wtedy stałe powiadomienie „Kamery”, a telefon zużywa trochę więcej baterii.") { v ->
+            actions.change { it.copy(camAway = v) }
+            if (v) actions.allowReminders(false)
+        }
+        Allow(ui, s.camAway, actions, "Bez zgody Androida o ruchu dowiesz się tylko z otwartego panelu.")
+    }
     Txt("Obraz jest na żywo, bez dźwięku. Panel włącza do tego w konsoli strumień RTSPS. Zanim film ruszy albo gdy się przerwie, widać zdjęcia. Klucz zostaje na tym tablecie i nie trafia do kopii wyglądu.", T.s16, C.Mut)
 }
 

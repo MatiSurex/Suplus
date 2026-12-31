@@ -1,5 +1,6 @@
 package io.github.lector81.suplus
 
+import android.net.NetworkCapabilities
 import io.github.lector81.suplus.core.readWaste
 import io.github.lector81.suplus.core.mergeWaste
 import io.github.lector81.suplus.core.withDoors
@@ -93,6 +94,10 @@ class SuplusApp : Application() {
     }
 }
 
+private const val MOTION_EVERY = 60_000L
+private const val MOTION_KEEP = 100
+private const val MOTION_FUNC = -10                         // nie ma takiej funkcji w SUPLA; ikona: oko
+
 /** Kanal z ostrzezeniem: nazwa i "od 12 min". */
 data class Warning(val name: String, val since: String)
 
@@ -104,7 +109,34 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     val updater = Updater(app, store, scope)
     val weather = WeatherSource(store, scope)
     private val sound = Sound()
-    val cameras = CameraSource(store, scope)
+    val cameras = CameraSource(store, scope, ::atHome, ::moved)
+    private var shown = false                                // ekran panelu jest widoczny
+    private var guarding = false                             // dziala usluga czuwajaca nad kamerami
+    private val movedAt = HashMap<String, Long>()
+
+    private fun listenCameras() = cameras.listen(settings.value.camMotion > 0 && (shown || guarding))
+
+    /** Usluga ruszyla albo sie skonczyla. false = panel jest na ekranie i nie jest potrzebna. */
+    fun guard(on: Boolean): Boolean {
+        guarding = on && !shown
+        listenCameras()
+        return !shown
+    }
+
+    /** Konsola jest w sieci domowej, wiec przez sama siec komorkowa nie ma czego szukac. */
+    private fun atHome(): Boolean = app.getSystemService(ConnectivityManager::class.java).let { m -> m?.getNetworkCapabilities(m.activeNetwork) }?.let { n ->
+        n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || n.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) || n.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+    } ?: false
+
+    /** Ruch przed kamera: powiadomienie najwyzej raz na minute z kazdej, zeby drzewo na wietrze nie dzwonilo bez przerwy. */
+    internal fun moved(c: Camera, seen: Seen) {
+        val now = SystemClock.elapsedRealtime()
+        if (movedAt[c.id]?.let { now - it < MOTION_EVERY } == true) return
+        movedAt[c.id] = now
+        val text = motionText(seen.smart)
+        if (shown) announce(listOf(Notice(System.currentTimeMillis(), 0, MOTION_FUNC, c.name, text)))
+        else if (Reminders.allowed(app)) MotionService.show(app, c.id, c.name, text)
+    }
     val pump = PumpSource(store, scope, ::say) { announce(listOf(Notice(System.currentTimeMillis(), 0, 970, "Pompa ciepła", "Pompa zgłasza alarm nr $it.", alarm = true))) }
 
     private val linkState = MutableStateFlow(LinkStatus(Link.CONNECTING))
@@ -148,7 +180,8 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     /** quiet = tylko dzwonek, bo o tym zdarzeniu panel mowi juz w inny sposob. */
     private fun announce(new: List<Notice>, quiet: Boolean = false) {
         if (new.isEmpty()) return
-        keep((new.reversed() + noticeState.value).take(Notices.KEEP))
+        var motions = 0                                      // ruch nie wypycha z historii innych powiadomien
+        keep((new.reversed() + noticeState.value).filter { it.func != MOTION_FUNC || ++motions <= MOTION_KEEP }.take(Notices.KEEP))
         store.noticeMemory = notices.save()
         val s = settings.value
         val t = LocalTime.now()
@@ -493,10 +526,11 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     init {
         if (crashed) say("Suplus zamknął się podczas nasłuchu „OK Supla”. Od teraz nasłuch działa osobno i nie zamknie panelu.")
         app.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = client.retryNow()
+            override fun onAvailable(network: Network) { client.retryNow(); cameras.retryNow() }
         })
         scope.launch { settings.map { it.voiceAnswer || it.noticeRead > 0 }.distinctUntilChanged().collect { if (it) speech.prepare() } }
         scope.launch { settings.map { Triple(it.camHost, it.camKey, it.pumpHost) }.distinctUntilChanged().collect { cameras.changed(); pump.changed() } }
+        scope.launch { settings.map { it.camMotion }.distinctUntilChanged().collect { listenCameras() } }
         scope.launch { settings.map { it.wakeGain }.distinctUntilChanged().collect { wakeWord.gain = it } }
         scope.launch { combine(settings.map { it.voice && it.wakeWord }.distinctUntilChanged(), voiceState.map { it == VoiceState.Off }.distinctUntilChanged()) { _, _ -> }.collect { updateWakeWord() } }
     }
@@ -508,6 +542,10 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         stopping = null
         client.start()
         cameras.visible(true)
+        shown = true
+        guarding = false
+        listenCameras()
+        MotionService.stop()
         pump.run(true)
         if (ticker == null) ticker = scope.launch {
             var checked = 0L
@@ -542,6 +580,9 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         closeVoice()
         closeShare()
         cameras.visible(false)
+        shown = false
+        if (MotionService.wanted(app, settings.value)) MotionService.start(app)   // nasluch rusza znowu z usluga
+        listenCameras()
         keepReadings()
         store.noticeMemory = notices.save()
         stopping?.cancel()

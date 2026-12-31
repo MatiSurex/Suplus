@@ -274,8 +274,8 @@ internal fun ChecksSetup(ui: UiState, actions: Actions, ask: (Question) -> Unit)
 }
 
 @Composable
-private fun Allow(ui: UiState, on: Boolean, actions: Actions) {
-    if (on && !ui.canNotify) Line("Powiadomienia są wyłączone", "Bez zgody Androida przypomnienia zobaczysz tylko w otwartym panelu.") { Btn({ actions.allowReminders(true) }, Modifier.height(48.dp), "Włącz", style = T.s16, bg = C.Acc, fg = C.OnAcc) }
+internal fun Allow(ui: UiState, on: Boolean, actions: Actions, why: String = "Bez zgody Androida przypomnienia zobaczysz tylko w otwartym panelu.") {
+    if (on && !ui.canNotify) Line("Powiadomienia są wyłączone", why) { Btn({ actions.allowReminders(true) }, Modifier.height(48.dp), "Włącz", style = T.s16, bg = C.Acc, fg = C.OnAcc) }
 }
 
 @Composable

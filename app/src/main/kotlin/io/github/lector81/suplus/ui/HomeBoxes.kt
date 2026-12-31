@@ -1,5 +1,6 @@
 package io.github.lector81.suplus.ui
 
+import io.github.lector81.suplus.Camera
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -142,6 +143,13 @@ private class Shown(val item: BoxItem, val section: Section?, val channel: Chann
 /** Boksy na karcie. Na ekranie glownym dochodzi boks kamer, gdy konsola jakies pokazuje. */
 internal fun boxesOf(ui: UiState, page: BoxPage): List<HomeBox> = channelBoxes(ui, page).let { l ->
     if (page.main) Boxes.cameras(l, if (ui.settings.showsCamerasHome) ui.cameras.list.size else 0) else l
+}
+
+/** Kamery widoczne na ekranie Dom; reszta jest tylko w zakladce. */
+internal fun homeCameras(ui: UiState): List<Camera> {
+    val page = pagesOf(ui).firstOrNull { it.main } ?: return emptyList()
+    val box = boxesOf(ui, page).firstOrNull { it.cameras != null } ?: return emptyList()
+    return ui.cameras.list.take(camerasIn(box))
 }
 
 /** Podglad kamer w boksie: czy odtwarzac, co po dotknieciu „Wszystkie” i kamery. */

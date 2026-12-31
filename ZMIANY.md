@@ -1,5 +1,10 @@
 # Co się zmieniło
 
+## 0.13.0
+- **Ruch przed kamerami:** kamera z ekranu Dom, która wykryje ruch, powiększa się na cały ekran na 15 sekund i przychodzi powiadomienie. Z pozostałych kamer przychodzi samo powiadomienie, najwyżej jedno na minutę z każdej.
+- W Integracje → Kamery UniFi wybierzesz każdy ruch albo tylko osoby i pojazdy, sprawdzisz, czy nasłuch działa, i zdecydujesz, czy powiadamiać także przy zamkniętym panelu.
+- Przy zamkniętym panelu Android pokazuje stałe powiadomienie „Kamery”. Nasłuch działa tylko w domowej sieci.
+
 ## 0.12.0
 - **Kamery na ekranie Dom:** boks ma szerokość zależną od liczby kamer, a wolne miejsce obok zajmują inne boksy, np. czujniki.
 - Boks kamer można przesuwać, zwężać i powiększać jak każdy inny: przytrzymaj jego tytuł i wybierz „Zmień wielkość i miejsce”.

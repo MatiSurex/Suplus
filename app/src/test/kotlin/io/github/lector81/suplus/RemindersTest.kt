@@ -96,4 +96,31 @@ class RemindersTest {
         app.panel.loadDates("zly plik")
         assertEquals(s.bills, store.value.bills)
     }
+
+    /** Zamkniety panel: usluga czuwa i ruch jest powiadomieniem Androida, raz na minute z kamery. Otwarty panel pokazuje go sam. */
+    @Test
+    fun ruchPrzyZamknietymPanelu() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val panel = app.panel
+        val a = Camera("a", "Podjazd", true)
+        panel.show()
+        panel.hide()
+        assertNull(shadowOf(app).nextStartedService)                              // bez kamer nie ma czego pilnowac
+        store.update { it.copy(camHost = "192.168.1.1", camKey = "klucz") }
+        panel.show()
+        panel.hide()
+        assertEquals(MotionService::class.java.name, shadowOf(app).nextStartedService.component!!.className)
+        val service = org.robolectric.Robolectric.buildService(MotionService::class.java).create().startCommand(0, 1)
+        panel.moved(a, Seen("1", "a", emptyList()))
+        panel.moved(a, Seen("2", "a", listOf("person")))
+        panel.moved(Camera("b", "Ogród", true), Seen("3", "b", listOf("person", "vehicle")))
+        assertEquals(listOf("Kamery: Suplus powiadomi o ruchu.", "Ogród: Wykryto: osoba, pojazd.", "Podjazd: Wykryto ruch."), shown.sorted())
+        panel.show()
+        assertEquals(true, shadowOf(service.get()).isStoppedBySelf)
+        service.destroy()
+        panel.moved(Camera("c", "Taras", true), Seen("4", "c", emptyList()))
+        assertEquals("Taras" to "Wykryto ruch.", panel.history.value.first().let { it.title to it.text })
+        assertEquals(false, shown.any { "Taras" in it })
+        panel.hide()
+    }
 }

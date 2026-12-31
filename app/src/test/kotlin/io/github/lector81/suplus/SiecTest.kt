@@ -158,4 +158,52 @@ class SiecTest {
         cameras.trust()
         waitFor("po potwierdzeniu") { cameras.flow.value.shots.isNotEmpty() && asked.size > n }
     }
+
+    /** Ruch z konsoli: ta sama wiadomosc liczy sie raz, a po zerwaniu nasluch wraca. */
+    @Test
+    fun ruchZKonsoli() {
+        val ks = KeyStore.getInstance("PKCS12").apply { File("../core/src/test/resources/a.p12").inputStream().use { load(it, "tajne123".toCharArray()) } }
+        val km = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply { init(ks, "tajne123".toCharArray()) }
+        val s = SSLContext.getInstance("TLS").apply { init(km.keyManagers, null, null) }.serverSocketFactory.createServerSocket(0).also { open += it }
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        fun event(id: String, type: String, camera: String, how: String = "add") = """{"type":"$how","item":{"id":"$id","modelKey":"event","type":"$type","start":1,"device":$camera,"smartDetectTypes":["person"]}}"""
+        thread(isDaemon = true) {
+            while (true) {
+                val c = try { s.accept() } catch (_: java.io.IOException) { break }
+                thread(isDaemon = true) { runCatching {
+                    val lines = c.getInputStream().bufferedReader().let { r -> generateSequence { r.readLine()?.takeIf { it.isNotEmpty() } }.toList() }
+                    val out = c.getOutputStream()
+                    if ("subscribe/events" !in lines[0]) {
+                        val body = """[{"id":"aa","name":"Brama","state":"CONNECTED"}]"""
+                        out.write("HTTP/1.1 200 X\r\nContent-Length: ${body.length}\r\n\r\n$body".toByteArray()); out.flush(); c.close()
+                    } else {
+                        val n = calls.incrementAndGet()
+                        val key = lines.first { it.startsWith("Sec-WebSocket-Key") }.substringAfter(": ")
+                        out.write("HTTP/1.1 101 X\r\nSec-WebSocket-Accept: ${io.github.lector81.suplus.core.EventSocket.answer(key)}\r\n\r\n".toByteArray())
+                        fun text(t: String) = t.toByteArray().let { b -> out.write(byteArrayOf(0x81.toByte(), 126, (b.size shr 8).toByte(), b.size.toByte()) + b) }
+                        text(event("1$n", "motion", "\"aa\"")); text(event("1$n", "motion", "null", "update")); text(event("1$n", "motion", "\"aa\"", "update"))
+                        text(event("2$n", "motion", "\"obca\"")); text(event("3$n", "ring", "\"aa\"")); text(event("4$n", "smartDetectZone", "\"aa\""))
+                        out.flush()
+                        if (n == 1) c.close() else Thread.sleep(60_000)
+                    }
+                } }
+            }
+        }
+        val seen = ArrayList<String>()
+        store.update { it.copy(camHost = "localhost:${s.localPort}", camKey = "dobry") }
+        val cameras = CameraSource(store, scope) { c, x -> seen += c.name + " " + motionText(x.smart) }
+        cameras.listen(true)
+        waitFor("bez zapamietanego certyfikatu nasluch czeka") { cameras.motion.value.state == "Czeka na sieć domową." }
+        assertEquals(0, calls.get())
+        cameras.visible(true)
+        cameras.view("")
+        waitFor("lista") { cameras.flow.value.list.isNotEmpty() }
+        cameras.retryNow()
+        waitFor("ruch") { seen.size >= 4 }                                       // drugie polaczenie po zerwaniu pierwszego
+        assertEquals(listOf("Brama Wykryto ruch.", "Brama Wykryto: osoba.", "Brama Wykryto ruch.", "Brama Wykryto: osoba."), seen)
+        assertEquals(4, cameras.motion.value.seq)
+        assertEquals(true, cameras.motion.value.ok)
+        cameras.listen(false)
+        assertEquals(false, cameras.motion.value.ok)
+    }
 }

@@ -20,6 +20,9 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- przypomnienia o oplatach i przegladach, gdy panel jest zamkniety -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- powiadomienia o ruchu przed kamerami, gdy panel jest zamkniety -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- instalacja nowej wersji: po potwierdzeniu na ekranie -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -57,6 +60,9 @@
 
         <!-- nasluch „OK Supla” osobno: awaria biblioteki nie zamyka panelu -->
         <service android:name=".WakeService" android:exported="false" android:process=":nasluch" />
+        <service android:name=".MotionService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="nasluch ruchu z domowej konsoli kamer" />
+        </service>
         <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".InstallReceiver" android:exported="false" />
     </application>
