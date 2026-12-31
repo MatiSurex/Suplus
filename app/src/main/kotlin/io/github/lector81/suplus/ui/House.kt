@@ -69,18 +69,16 @@ internal fun CamerasPage(ui: UiState, actions: Actions, live: Boolean, open: (St
     }
 }
 
-/** Kamery na gorze ekranu glownego: do czterech w rzedzie, reszta jest w zakladce. */
+/** Kamery na gorze ekranu glownego: do czterech w rzedzie, reszta jest w zakladce. Karta jest dopiero, gdy konsola podala kamery; bledy polaczenia widac w zakladce. */
 @Composable
-internal fun CamerasStrip(ui: UiState, actions: Actions, live: Boolean, all: () -> Unit, open: (String) -> Unit) {
+internal fun CamerasStrip(ui: UiState, live: Boolean, all: () -> Unit, open: (String) -> Unit) {
     val c = ui.cameras
     Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(20.dp)).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.height(36.dp), verticalAlignment = Alignment.CenterVertically) {
             Txt("KAMERY", T.s16.copy(letterSpacing = T.s16.fontSize / 16), C.Mut, Modifier.weight(1f), lines = 1)
             if (c.list.size > STRIP) Btn(all, Modifier.height(36.dp), "Wszystkie (${c.list.size})", style = T.s16)
         }
-        if (c.error.isNotEmpty()) ConsoleError(ui, actions)
-        if (c.list.isEmpty() && c.error.isEmpty()) Txt("Czekam na kamery z konsoli UniFi...", T.s16, C.Mut)
-        if (c.list.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             val row = c.list.take(STRIP)
             for (x in row) CameraTile(x, c.shots[x.id], ui, live, Modifier.weight(1f)) { open(x.id) }
             repeat(STRIP - row.size) { Spacer(Modifier.weight(1f)) }
@@ -173,7 +171,7 @@ internal fun CamerasSetup(ui: UiState, actions: Actions) = Card("KAMERY UNIFI PR
         else if (ui.cameras.error.isNotEmpty()) Txt(ui.cameras.error, T.s20, C.Orange)
         Buttons(s.camHost.isNotEmpty(), save) { host = ""; key = ""; actions.change { it.copy(camHost = "", camKey = "") } }
     }
-    Switch("Kamery na ekranie Dom", s.camHome, "Do czterech kamer na górze ekranu głównego. Pozostałe są w zakładce Kamery.") { v -> actions.change { it.copy(camHome = v) } }
+    Switch("Kamery na ekranie Dom", s.camHome, "Do czterech kamer na górze ekranu głównego, gdy konsola jest połączona. Pozostałe są w zakładce Kamery.") { v -> actions.change { it.copy(camHome = v) } }
     Txt("Obraz jest na żywo, bez dźwięku. Panel włącza do tego w konsoli strumień RTSPS. Zanim film ruszy albo gdy się przerwie, widać zdjęcia. Klucz zostaje na tym tablecie i nie trafia do kopii wyglądu.", T.s16, C.Mut)
 }
 

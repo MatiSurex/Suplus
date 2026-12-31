@@ -1,5 +1,8 @@
 # Co się zmieniło
 
+## 0.7.1
+- **Kamery na ekranie Dom** pojawiają się dopiero, gdy panel wykryje jakąś kamerę. Błąd połączenia z konsolą widać tylko w zakładce Kamery i w ustawieniach.
+
 ## 0.7.0
 - **Suplus Dom:** osobna aplikacja, która może stać obok oryginalnego Suplusa i pobiera aktualizacje z repozytorium MatiSurex/Suplus.
 - **Kamery UniFi Protect:** obraz na żywo na ekranie Dom i w zakładce Kamery, a po dotknięciu duży podgląd (Integracje → Kamery UniFi).

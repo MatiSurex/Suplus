@@ -1971,6 +1971,17 @@ class EkranyTest {
         rule.onNodeWithContentDescription("Kamera Taras").assertExists()
     }
 
+    /** Bez wykrytej kamery nie ma ani karty, ani bledu, ale panel dalej jej szuka. */
+    @Test
+    fun kameryNaEkranieDomBezPolaczenia() {
+        show(withCameras.copy(cameras = CamerasState(error = "nie można połączyć z 192.168.1.21")))
+        rule.waitForIdle()
+        assertEquals("", filmed)
+        rule.onNodeWithText("KAMERY").assertDoesNotExist()
+        rule.onNodeWithText("nie można połączyć z 192.168.1.21").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Kamera Podjazd").assertDoesNotExist()
+    }
+
     @Test
     fun kameryNaEkranieDomWylaczone() {
         show(withCameras.copy(settings = withCameras.settings.copy(camHome = false)))
