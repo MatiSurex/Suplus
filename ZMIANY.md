@@ -1,5 +1,10 @@
 # Co się zmieniło
 
+## 0.11.0
+- **Przypomnienia także przy zamkniętej aplikacji:** opłaty i przeglądy przychodzą jako powiadomienia Androida. Panel poprosi o zgodę, gdy dodasz pierwszy termin.
+- **Przeglądy i ubezpieczenia:** pierwsze przypomnienie 3 tygodnie przed terminem, drugie tydzień przed. Liczbę dni zmienisz w Integracje → Przeglądy.
+- **Kopia terminów w pliku:** opłaty, przeglądy i harmonogram śmieci zapiszesz i wczytasz na innym urządzeniu.
+
 ## 0.10.0
 - **Przeglądy:** nowa zakładka na przeglądy i ubezpieczenia auta, przegląd pompy ciepła, kominiarza i inne rzadkie terminy, z powtarzaniem do 5 lat. Po „Zrobione” wybierasz, czy następny termin liczyć od dziś, czy od poprzedniego.
 - Panel przypomina 30 dni i tydzień przed terminem. Kafelek na ekranie Dom pojawia się dopiero, gdy termin jest blisko.

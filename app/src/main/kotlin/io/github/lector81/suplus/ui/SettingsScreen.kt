@@ -145,8 +145,8 @@ fun SettingsScreen(ui: UiState, actions: Actions, start: Page, onPick: () -> Uni
                 Page.CAMERAS -> CamerasSetup(ui, actions)
                 Page.PUMP -> PumpSetup(ui, actions)
                 Page.WASTE -> WasteSetup(ui, actions)
-                Page.BILLS -> BillsSetup(ui, actions)
-                Page.CHECKS -> ChecksSetup(ui, actions)
+                Page.BILLS -> BillsSetup(ui, actions, ask)
+                Page.CHECKS -> ChecksSetup(ui, actions, ask)
                 Page.CHANNELS, Page.NOTICES -> Unit
             }
         }

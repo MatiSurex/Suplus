@@ -2,6 +2,7 @@ package io.github.lector81.suplus
 
 import io.github.lector81.suplus.core.Bill
 import io.github.lector81.suplus.core.Paid
+import io.github.lector81.suplus.core.Waste
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -25,4 +26,19 @@ object BillsFile {
     }
 
     private fun cents(v: Long) = v.takeIf { it >= 0 }
+}
+
+/** Plik z kopia terminow: na nowe urzadzenie albo na wypadek odinstalowania. */
+object DatesCopy {
+    class Content(val bills: List<Bill>, val checks: List<Bill>, val waste: List<Waste>)
+
+    fun write(s: Settings): String = JSONObject().put("suplus", "terminy").put("oplaty", JSONArray(BillsFile.write(s.bills))).put("przeglady", JSONArray(BillsFile.write(s.checks))).put("smieci", JSONArray(WasteFile.write(s.waste))).toString()
+
+    /** null = inny albo uszkodzony plik; polowicznie odczytana kopia nie zastepuje danych. */
+    fun read(text: String): Content? = runCatching {
+        val o = JSONObject(text)
+        require(o.getString("suplus") == "terminy")
+        fun <X> all(key: String, read: (String) -> List<X>) = o.getJSONArray(key).let { a -> read(a.toString()).also { require(it.size == a.length()) } }
+        Content(all("oplaty", BillsFile::read), all("przeglady", BillsFile::read), all("smieci", WasteFile::read))
+    }.getOrNull()
 }

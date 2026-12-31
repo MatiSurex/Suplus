@@ -1,6 +1,5 @@
 package io.github.lector81.suplus
 
-import io.github.lector81.suplus.core.billReminders
 import io.github.lector81.suplus.core.readWaste
 import io.github.lector81.suplus.core.mergeWaste
 import io.github.lector81.suplus.core.withDoors
@@ -88,7 +87,9 @@ class SuplusApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        if (isMainProcess(this)) panel = Panel(this)
+        if (!isMainProcess(this)) return
+        panel = Panel(this)
+        Reminders.schedule(this)
     }
 }
 
@@ -222,6 +223,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     /** Glos panelu. Gdy mowi, nie slucha hasla, zeby sam siebie nie wywolal. */
     val speech = Speech(app, scope) { updateWakeWord() }
     private var front = false
+    val open get() = ticker?.isActive == true && stopping == null   // panel jest na ekranie; po zejsciu z niego ticker dziala jeszcze minute
     /** Ostatnie zamkniecie aplikacji, do pokazania w Stanie. */
     val lastExit: String = guard.report()
     val listeningForWakeWord get() = wakeWord.running
@@ -629,6 +631,14 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     }
     fun group(op: Op, id: Int, param: Int = 0) = client.sendGroup(op, id, param)
     fun scene(id: Int, run: Boolean) = client.sendScene(id, run)
+    /** Kopia oplat, przegladow i harmonogramu smieci. */
+    fun datesText(): String = settings.value.let { DatesCopy.write(it) }
+    fun loadDates(text: String) {
+        val c = DatesCopy.read(text) ?: return say("To nie jest kopia terminów Suplusa. Nic nie zmieniono.")
+        store.update { it.copy(bills = c.bills, checks = c.checks, waste = c.waste) }
+        say("Wczytano: opłaty ${c.bills.size}, przeglądy ${c.checks.size}.")
+    }
+
     /** Harmonogram z pliku PDF. Gdy nie da sie go odczytac, dotychczasowy zostaje. */
     fun loadWaste(pdf: ByteArray) {
         scope.launch {
@@ -715,15 +725,12 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     /** Raz dziennie, od 8:00: oplaty i przeglady z bliskim terminem. */
     private fun billTick() {
         val now = java.time.LocalDateTime.now()
-        val today = now.toLocalDate()
-        if (now.hour < 8 || billsDay == today) return
-        billsDay = today
-        val told = runCatching { java.time.LocalDate.parse(store.billsTold) }.getOrNull()?.takeIf { it <= today } ?: today.minusDays(1)
-        store.billsTold = "$today"
-        val s = settings.value
-        val due = (if (s.billsTab && s.billsRemind) billReminders(s.bills, s.billsBefore, told, today) else emptyList()) +
-            if (s.checksTab && s.checksRemind) billReminders(s.checks, s.checksBefore, told, today, "Termin") else emptyList()
-        announce(due.map { (b, t) -> Notice(System.currentTimeMillis(), 0, 0, b.name, t) })
+        if (!open || now.hour < Reminders.HOUR || billsDay == now.toLocalDate()) return
+        billsDay = now.toLocalDate()
+        val due = Reminders.take(store, now)
+        val at = System.currentTimeMillis()
+        // okienko miesci jeden wpis, wiec kilka terminow idzie razem
+        announce(if (due.size < 2) due.map { (b, t) -> Notice(at, 0, 0, b.name, t) } else listOf(Notice(at, 0, 0, "Zbliżają się terminy", due.joinToString(" ") { (b, t) -> "${b.name}: ${t.substringAfter(": ")}" })))
     }
     private var billsDay: java.time.LocalDate? = null
 

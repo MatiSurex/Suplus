@@ -51,7 +51,7 @@ data class Settings(
     val checksTab: Boolean = true,
     val checksHome: Boolean = true,                          // kafelek, gdy termin jest blisko
     val checksRemind: Boolean = true,
-    val checksBefore: Int = 30,
+    val checksBefore: Int = 21,
 
     // kanaly
     val favourites: List<Int> = emptyList(),                 // ekran glowny w kolejnosci
@@ -211,7 +211,7 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("checkst", s.checksTab)
             putBoolean("checksd", s.checksHome)
             putBoolean("checksr", s.checksRemind)
-            putInt("checksb", s.checksBefore)
+            putInt("checksdni", s.checksBefore)
             putBoolean("setup", s.setupDone)
             putString("fav", s.favourites.joinToString(","))
             putBoolean("favown", s.homePicked)
@@ -321,6 +321,11 @@ class SettingsStore(context: Context) : PinStore {
         get() = prefs.getString("billstold", "") ?: ""
         set(v) = prefs.edit { putString("billstold", v) }
 
+    /** Panel pytal juz o zgode na powiadomienia. */
+    var askedNotify: Boolean
+        get() = prefs.getBoolean("notifyq", false)
+        set(v) = prefs.edit { putBoolean("notifyq", v) }
+
     /** Od kiedy kanaly sa offline (Offline.save). */
     var offline: String
         get() = prefs.getString("offline", "") ?: ""
@@ -370,7 +375,7 @@ class SettingsStore(context: Context) : PinStore {
             checksTab = prefs.getBoolean("checkst", true),
             checksHome = prefs.getBoolean("checksd", true),
             checksRemind = prefs.getBoolean("checksr", true),
-            checksBefore = prefs.getInt("checksb", 30),
+            checksBefore = prefs.getInt("checksdni", 21),
             setupDone = prefs.getBoolean("setup", false),
             favourites = ids("fav"),
             homePicked = prefs.getBoolean("favown", false),

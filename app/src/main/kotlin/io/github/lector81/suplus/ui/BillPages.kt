@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -107,6 +108,8 @@ internal fun BillsPage(ui: UiState, book: Book, actions: Actions, ask: (Question
             "Od poprzedniego terminu: ${a.dayOfMonth} ${MONTHS[a.monthValue - 1]} ${a.year}" to { replace(b.id) { it.pay(today) } },
         )) {})
     }
+    val any = book.list(ui.settings).isNotEmpty()
+    LaunchedEffect(any) { if (any) actions.allowReminders(false) }
     BackHandler(editing != null) { editing = null }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         editing?.let { b ->
@@ -245,23 +248,38 @@ private fun BillForm(b: Bill, book: Book, today: LocalDate, close: () -> Unit, r
 }
 
 @Composable
-internal fun BillsSetup(ui: UiState, actions: Actions) = Card("OPŁATY") {
+internal fun BillsSetup(ui: UiState, actions: Actions, ask: (Question) -> Unit) = Card("OPŁATY") {
     val s = ui.settings
-    Txt("Rachunki dodajesz w zakładce Opłaty. Są zapisane tylko na tym urządzeniu, bez kopii: odinstalowanie aplikacji je usunie.", T.s16, C.Mut)
+    Txt("Rachunki dodajesz w zakładce Opłaty. Są zapisane tylko na tym urządzeniu.", T.s16, C.Mut)
     Switch("Zakładka Opłaty", s.billsTab, "Wyłączenie chowa zakładkę i kafelek, rachunki zostają.") { v -> actions.change { it.copy(billsTab = v) } }
     if (!s.billsTab) return@Card
     Switch("Kafelek na ekranie Dom", s.billsHome, "Pokazuje najbliższą opłatę, bez kwoty.") { v -> actions.change { it.copy(billsHome = v) } }
-    Switch("Przypomnienia", s.billsRemind, "Powiadomienie w panelu przed terminem, w dniu terminu i dzień po nim, od 8:00. Panel musi być włączony.") { v -> actions.change { it.copy(billsRemind = v) } }
+    Switch("Przypomnienia", s.billsRemind, "Około 8:00: przed terminem, w dniu terminu i dzień po nim. Także gdy aplikacja jest zamknięta.") { v -> actions.change { it.copy(billsRemind = v) } }
+    Allow(ui, s.billsRemind, actions)
     Line("Ile dni wcześniej", "Od tego dnia opłata jest też pomarańczowa.") { for (n in listOf(1, 3, 5, 7)) Option("$n", s.billsBefore == n) { actions.change { it.copy(billsBefore = n) } } }
+    CopyLine(actions, ask)
 }
 
 @Composable
-internal fun ChecksSetup(ui: UiState, actions: Actions) = Card("PRZEGLĄDY") {
+internal fun ChecksSetup(ui: UiState, actions: Actions, ask: (Question) -> Unit) = Card("PRZEGLĄDY") {
     val s = ui.settings
-    Txt("Przeglądy i ubezpieczenia dodajesz w zakładce Przeglądy. Są zapisane tylko na tym urządzeniu, bez kopii: odinstalowanie aplikacji je usunie.", T.s16, C.Mut)
+    Txt("Przeglądy i ubezpieczenia dodajesz w zakładce Przeglądy. Są zapisane tylko na tym urządzeniu.", T.s16, C.Mut)
     Switch("Zakładka Przeglądy", s.checksTab, "Wyłączenie chowa zakładkę i kafelek, terminy zostają.") { v -> actions.change { it.copy(checksTab = v) } }
     if (!s.checksTab) return@Card
     Switch("Kafelek na ekranie Dom", s.checksHome, "Pojawia się dopiero, gdy termin jest blisko albo minął.") { v -> actions.change { it.copy(checksHome = v) } }
-    Switch("Przypomnienia", s.checksRemind, "Powiadomienie w panelu przed terminem, na tydzień przed, w dniu terminu i dzień po nim, od 8:00. Panel musi być włączony.") { v -> actions.change { it.copy(checksRemind = v) } }
-    Line("Ile dni wcześniej", "Od tego dnia widać kafelek.") { for (n in listOf(7, 14, 30, 60)) Option("$n", s.checksBefore == n) { actions.change { it.copy(checksBefore = n) } } }
+    Switch("Przypomnienia", s.checksRemind, "Około 8:00: przed terminem, na tydzień przed, w dniu terminu i dzień po nim. Także gdy aplikacja jest zamknięta.") { v -> actions.change { it.copy(checksRemind = v) } }
+    Allow(ui, s.checksRemind, actions)
+    Line("Ile dni wcześniej", "Od tego dnia widać kafelek.") { for (n in listOf(7, 14, 21, 30, 60)) Option("$n", s.checksBefore == n) { actions.change { it.copy(checksBefore = n) } } }
+    CopyLine(actions, ask)
+}
+
+@Composable
+private fun Allow(ui: UiState, on: Boolean, actions: Actions) {
+    if (on && !ui.canNotify) Line("Powiadomienia są wyłączone", "Bez zgody Androida przypomnienia zobaczysz tylko w otwartym panelu.") { Btn({ actions.allowReminders(true) }, Modifier.height(48.dp), "Włącz", style = T.s16, bg = C.Acc, fg = C.OnAcc) }
+}
+
+@Composable
+private fun CopyLine(actions: Actions, ask: (Question) -> Unit) = Line("Kopia w pliku", "Opłaty, przeglądy i harmonogram śmieci: na nowe urządzenie albo na wypadek odinstalowania.") {
+    Btn(actions::saveDates, Modifier.height(48.dp), "Zapisz", style = T.s16)
+    Btn({ ask(Question("Wczytać terminy z pliku?", "Obecne opłaty, przeglądy i harmonogram śmieci zostaną zastąpione.", "Wczytaj") { actions.loadDates() }) }, Modifier.height(48.dp), "Wczytaj", style = T.s16)
 }

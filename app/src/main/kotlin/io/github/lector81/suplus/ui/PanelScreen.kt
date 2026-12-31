@@ -127,6 +127,7 @@ data class UiState(
     val blackout: Boolean = false,
     val version: String = "",
     val voice: VoiceState = VoiceState.Off,
+    val canNotify: Boolean = true,                           // zgoda na powiadomienia Androida
     val canAutostart: Boolean = false,
     val lastExit: String = "",                               // dlaczego aplikacja zamknela sie ostatnim razem
     val battery: TabletBattery? = null,                      // null = urzadzenie bez baterii
@@ -200,6 +201,9 @@ interface Actions {
     fun watchMic(on: Boolean)                                // podglad mikrofonu jest na ekranie
     fun cameras(what: String?)                               // co jest na ekranie: null = nic, "" = wszystkie kamery, inaczej jedna
     fun trustConsole()
+    fun allowReminders(again: Boolean)                       // zgoda na powiadomienia; again = z przycisku w ustawieniach
+    fun saveDates()
+    fun loadDates()
     fun pickWaste()                                          // plik z harmonogramem wywozu
     fun pump(r: NibeReg, raw: Int)
     fun history(id: Int?)                                    // licznik, ktorego historia jest teraz ogladana

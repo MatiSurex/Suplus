@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
                     connecting = connecting, setupError = setupError, now = now, lastTouch = lastTouch,
                     blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME, lastExit = panel.lastExit, battery = battery,
                     voice = voice, weather = weather, cities = cities, scenes = scenes, groups = groups, away = away, charts = charts, asleep = dimmed, speech = speech, notices = notices, popup = popup, usage = usage, icons = icons, share = share, canUndo = canUndo,
-                    canAutostart = canOpen(), hasCamera = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT),
+                    canNotify = Reminders.allowed(this), canAutostart = canOpen(), hasCamera = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT),
                 ),
                 actions,
             )
@@ -170,7 +170,32 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) panel.say("Bez zgody na powiadomienia przypomnienia zobaczysz tylko w otwartym panelu.")
+    }
+    private val pickDatesNew = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val ok = runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(panel.datesText().toByteArray()) } }.isSuccess
+        panel.say(if (ok) "Zapisano kopię terminów." else "Nie udało się zapisać pliku.")
+    }
+    private val pickDatesOld = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val text = runCatching { contentResolver.openInputStream(uri)!!.use { s -> s.readNBytesSafe(2_000_000) } }.getOrNull()
+        if (text == null) panel.say("Nie udało się odczytać pliku.") else panel.loadDates(text)
+    }
+
     internal val actions = object : Actions {
+        private fun files(open: () -> Unit) { runCatching(open).onFailure { panel.say("To urządzenie nie ma okna wyboru plików.") } }
+        override fun saveDates() = files { pickDatesNew.launch("Suplus terminy ${java.time.LocalDate.now()}.json") }
+        override fun loadDates() = files { pickDatesOld.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
+        override fun allowReminders(again: Boolean) {
+            if (Reminders.allowed(this@MainActivity) || panel.store.askedNotify && !again) return
+            if (android.os.Build.VERSION.SDK_INT >= 33 && !panel.store.askedNotify) {
+                panel.store.askedNotify = true
+                askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else if (again) runCatching { startActivity(Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)) }
+                .onFailure { panel.say("Powiadomienia włączysz w ustawieniach Androida.") }
+        }
         override fun pickWaste() { runCatching { pickPdf.launch(arrayOf("application/pdf")) }.onFailure { panel.say("To urządzenie nie ma okna wyboru plików.") } }
         override fun keepLook() = panel.keepLook()
         override fun undoLook() = panel.undoLook()

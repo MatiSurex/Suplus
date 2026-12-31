@@ -192,6 +192,9 @@ class EkranyTest {
         override fun scene(id: Int, run: Boolean) { sent += "scena $id $run" }
         override fun history(id: Int?) = Unit
         override fun cameras(what: String?) { filmed = what }
+        override fun allowReminders(again: Boolean) { if (again) sent += "zgoda" }
+        override fun saveDates() { sent += "kopia" }
+        override fun loadDates() { sent += "wczytaj" }
         override fun pickWaste() { sent += "harmonogram" }
         override fun trustConsole() { sent += "konsola" }
         override fun pump(r: io.github.lector81.suplus.core.NibeReg, raw: Int) { sent += "pompa $r $raw" }
@@ -2149,6 +2152,18 @@ class EkranyTest {
         rule.onNodeWithText("Zapisz").performScrollTo().performClick()
         assertEquals("Kominiarz" to 12, ui.settings.checks.last().let { it.name to it.every })
         assertEquals(4, ui.settings.bills.size)
+    }
+
+    @Test
+    fun przegladyUstawienia() {
+        show(withBills.copy(canNotify = false), Tab.PANEL, Page.CHECKS)
+        shot("panel-przeglady-ustawienia")
+        rule.onNodeWithText("Włącz").performScrollTo().performClick()
+        rule.onNodeWithText("Zapisz").performScrollTo().performClick()
+        rule.onNodeWithText("Wczytaj").performScrollTo().performClick()
+        assertEquals(listOf("zgoda", "kopia"), sent)                              // najpierw pytanie
+        rule.onAllNodesWithText("Wczytaj").onLast().performClick()
+        assertEquals("wczytaj", sent.last())
     }
 
     /** Odlegly przeglad nie zajmuje miejsca na ekranie Dom. */

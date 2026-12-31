@@ -18,6 +18,8 @@
     <!-- start po wlaczeniu tabletu (opcja) -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- przypomnienia o oplatach i przegladach, gdy panel jest zamkniety -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- instalacja nowej wersji: po potwierdzeniu na ekranie -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -55,6 +57,7 @@
 
         <!-- nasluch „OK Supla” osobno: awaria biblioteki nie zamyka panelu -->
         <service android:name=".WakeService" android:exported="false" android:process=":nasluch" />
+        <receiver android:name=".ReminderReceiver" android:exported="false" />
         <receiver android:name=".InstallReceiver" android:exported="false" />
     </application>
 </manifest>
