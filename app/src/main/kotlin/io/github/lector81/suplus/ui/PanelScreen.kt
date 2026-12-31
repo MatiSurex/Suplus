@@ -1,5 +1,6 @@
 package io.github.lector81.suplus.ui
 
+import io.github.lector81.suplus.core.Bill
 import io.github.lector81.suplus.MotionState
 import io.github.lector81.suplus.ChartData
 import io.github.lector81.suplus.ShareState
@@ -329,13 +330,15 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                             else if (tab == Tab.CHECKS) BillsPage(ui, CHECKS, actions) { question = it }
                             else if (boxed) {
                                 val bins = waste && ui.settings.wasteHome
-                                val pay = bills && ui.settings.billsHome && unpaid(ui.settings.bills).isNotEmpty()
-                                val check = checks && ui.settings.checksHome && unpaid(ui.settings.checks).any { it.due <= ui.now.toLocalDate().plusDays(ui.settings.checksBefore.toLong()) }
+                                val near = { l: List<Bill>, days: Int -> unpaid(l).any { it.due <= ui.now.toLocalDate().plusDays(days.toLong()) } }
+                                val pay = bills && ui.settings.billsHome && near(ui.settings.bills, ui.settings.billsBefore)
+                                val check = checks && ui.settings.checksHome && near(ui.settings.checks, ui.settings.checksBefore)
                                 BoxesPage(ui, here!!, env, home, CameraSlot(camera == null && zoom == null && !home.editing, { tab = Tab.CAMERAS }) { camera = it }, if (tab == Tab.HOME && (bins || pay || check) && !home.editing) ({
                                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                        // po dwa w wierszu
-                                        for (two in listOfNotNull(Tab.WASTE.takeIf { bins }, Tab.BILLS.takeIf { pay }, Tab.CHECKS.takeIf { check }).chunked(2)) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                            for (t in two) if (t == Tab.WASTE) WasteTile(ui, two.size > 1, Modifier.weight(1f)) { tab = t } else BillTile(ui, if (t == Tab.BILLS) BILLS else CHECKS, Modifier.weight(1f)) { tab = t }
+                                        // trzy obok siebie, gdy mieszcza sie nazwy odpadow; inaczej po dwa w wierszu
+                                        val tiles = listOfNotNull(Tab.WASTE.takeIf { bins }, Tab.BILLS.takeIf { pay }, Tab.CHECKS.takeIf { check })
+                                        for (two in tiles.chunked(if (wasteFits(ui)) 3 else 2)) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                            for (t in two) if (t == Tab.WASTE) WasteTile(ui, two.size, Modifier.weight(1f)) { tab = t } else BillTile(ui, if (t == Tab.BILLS) BILLS else CHECKS, two.size > 2, Modifier.weight(1f)) { tab = t }
                                         }
                                     }
                                 }) else null)

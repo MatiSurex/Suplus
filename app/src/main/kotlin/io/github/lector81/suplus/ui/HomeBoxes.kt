@@ -1,5 +1,6 @@
 package io.github.lector81.suplus.ui
 
+import io.github.lector81.suplus.core.groupView
 import io.github.lector81.suplus.Camera
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,6 +71,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -143,6 +145,24 @@ private class Shown(val item: BoxItem, val section: Section?, val channel: Chann
 /** Boksy na karcie. Na ekranie glownym dochodzi boks kamer, gdy konsola jakies pokazuje. */
 internal fun boxesOf(ui: UiState, page: BoxPage): List<HomeBox> = channelBoxes(ui, page).let { l ->
     if (page.main) Boxes.cameras(l, camerasForHome(ui).size) else l
+}.let { l -> if (fixed(ui.settings, page)) l else groupsIn(ui, l).let { g -> Boxes.fit(l) { fitRows(ui, page, it, g) } } }
+
+/** Uzytkownik sam ustawil wysokosci na tej karcie, wiec boksy nie dopasowuja sie do tresci. */
+private fun fixed(s: Settings, page: BoxPage) = page.key in s.fixedPages && s.layout(page) != null
+private fun groupsIn(ui: UiState, l: List<HomeBox>): List<GroupView> = if (l.any { b -> b.items.any { it.kind == ItemKind.GROUP } }) ui.channels.associateBy { it.id }.let { by -> ui.groups.map { groupView(it, by) } } else emptyList()
+
+/** Ile wierszy potrzebuje tresc boksu. Pusty albo czekajacy na dane zostaje, jaki byl. */
+private fun fitRows(ui: UiState, page: BoxPage, b: HomeBox, groups: List<GroupView>): Int {
+    val inner = b.w * (1136 + GAP) / Boxes.COLUMNS - GAP - 2 * PAD
+    if (b.cameras != null) {
+        val n = camerasForHome(ui).size
+        return if (n > b.w) b.h else Boxes.rowsFor((inner - 12 * (n - 1)) / n * 9 / 16).coerceIn(Boxes.CAMERA_H, 5)
+    }
+    val lines = linesOf(shownItems(ui, b, groups, page.compact), inner, ui.settings, page.main, b)
+    if (lines.isEmpty()) return b.h
+    return Boxes.rowsFor(lines.withIndex().sumOf { (i, l) ->
+        l.items.maxOf { x -> x.channel?.let { tallOf(it, Look(ui.settings, x.section, inner, page.main, box = b), inner) } ?: if (x.group != null) 138 else 64 } + if (i == 0) 0 else maxOf(l.gap, lines[i - 1].gap)
+    })
 }
 
 /** Kamery widoczne na ekranie Dom; reszta jest tylko w zakladce. */
@@ -202,12 +222,7 @@ private fun tallOf(v: ChannelView, look: Look, inner: Int): Int = when (look.sec
 
 /** Zmienia wyglad kafelkow w boksie. Boks rosnie, gdy po zmianie by sie nie zmiescily. */
 private fun resized(ui: UiState, page: BoxPage, all: List<HomeBox>, b: HomeBox, groups: List<GroupView>): List<HomeBox> {
-    val inner = b.w * (1136 + GAP) / Boxes.COLUMNS - GAP - 2 * PAD
-    val lines = linesOf(shownItems(ui, b, groups, page.compact), inner, ui.settings, page.main, b)
-    val high = lines.withIndex().sumOf { (i, l) ->
-        l.items.maxOf { x -> x.channel?.let { tallOf(it, Look(ui.settings, x.section, inner, page.main, box = b), inner) } ?: if (x.group != null) 138 else 64 } + if (i == 0) 0 else maxOf(l.gap, lines[i - 1].gap)
-    }
-    return Boxes.put(all, b.copy(h = maxOf(b.h, Boxes.rowsFor(high))))
+    return Boxes.put(all, b.copy(h = maxOf(b.h, fitRows(ui, page, b, groups))))
 }
 
 /** Ile kolumn i jakie odstepy maja kafelki w boksie o tej szerokosci. */
@@ -299,7 +314,7 @@ private fun FitLines(lines: List<Line>, inner: Int, ui: UiState, env: TileEnv, b
 /** Boks z tytulem i kafelkami. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BoxCard(b: HomeBox, w: Int, ui: UiState, groups: List<GroupView>, page: BoxPage, env: TileEnv, editor: HomeEditor, cameras: CameraSlot?) {
+private fun BoxCard(b: HomeBox, w: Int, ui: UiState, groups: List<GroupView>, page: BoxPage, env: TileEnv, editor: HomeEditor, cameras: CameraSlot?, loose: Boolean = false /* wysokosc wedlug tresci, a tlo rysuje siatka */) {
     val locked = ui.settings.layoutLock
     val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     val list = shownItems(ui, b, groups, page.compact)
@@ -307,7 +322,7 @@ private fun BoxCard(b: HomeBox, w: Int, ui: UiState, groups: List<GroupView>, pa
     var at by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val menu = { editor.menu = at?.let { c -> editor.root?.localPositionOf(c, Offset(0f, c.size.height.toFloat())) } to b.id }
     val shape = RoundedCornerShape(10.dp)
-    Column(Modifier.fillMaxSize().background(C.Card, RoundedCornerShape(20.dp)).padding(start = PAD.dp, end = PAD.dp, top = 12.dp, bottom = 14.dp)) {
+    Column((if (loose) Modifier.fillMaxWidth() else Modifier.fillMaxSize().background(C.Card, RoundedCornerShape(20.dp))).padding(start = PAD.dp, end = PAD.dp, top = 12.dp, bottom = 14.dp)) {
         Row(Modifier.height(36.dp), verticalAlignment = Alignment.CenterVertically) {
             val hold = if (locked || editor.editing) Modifier else Modifier.combinedClickable(
                 remember { MutableInteractionSource() }, null, onLongClickLabel = "menu boksu ${b.title}", onLongClick = { menu() }, onClick = { if (keys) menu() },
@@ -322,11 +337,56 @@ private fun BoxCard(b: HomeBox, w: Int, ui: UiState, groups: List<GroupView>, pa
             }, Modifier.size(190.dp, 36.dp), "Zamknij wszystkie", style = T.s16)
         }
         Spacer(Modifier.height(10.dp))
-        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
+        if (loose) {
+            val lines = linesOf(list, inner, env.settings, env.main, b)
+            for ((i, l) in lines.withIndex()) {
+                if (i > 0) Spacer(Modifier.height(maxOf(l.gap, lines[i - 1].gap).dp))
+                LineRow(l, inner, ui, env, b)
+            }
+        } else Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
             if (b.cameras != null) cameras?.let { CamerasGrid(ui, camerasIn(b), it) }
             else if (list.isNotEmpty()) FitLines(linesOf(list, inner, env.settings, env.main, b), inner, ui, env, b) { editor.full = b.id }
             else if (b.items.isNotEmpty()) Txt(if (ui.link.link == Link.OK) "Kanały z tego boksu są ukryte albo zniknęły z konta." else "Czekam na połączenie...", T.s16, C.Mut)
         }
+    }
+}
+
+/** Boksy w wysokosci swojej tresci, ustawione jeden pod drugim bez pustych miejsc. [spots] dostaje ich gore i dol w pikselach. */
+@Composable
+private fun LooseBoxes(boxes: List<HomeBox>, unit: Float, ui: UiState, groups: List<GroupView>, page: BoxPage, env: TileEnv, editor: HomeEditor, cameras: CameraSlot?, spots: MutableMap<Int, IntRange>) = Layout({
+    for (b in boxes) key("tlo", b.id) { Box(Modifier.background(C.Card, RoundedCornerShape(20.dp))) }
+    for (b in boxes) key(b.id) {
+        val w = (b.w * unit).toInt() - GAP
+        val n = if (b.cameras == null) 0 else camerasForHome(ui).size
+        // kamery maja proporcje 16:9, a boks bez tresci swoja wysokosc z siatki
+        val high = if (n in 1..b.w) (w - 2 * PAD - 12 * (n - 1)) / n * 9 / 16 + 72 else if (n > 0 || shownItems(ui, b, groups, page.compact).isEmpty()) b.h * Boxes.PITCH - GAP else null
+        Box(if (high != null) Modifier.height(high.dp) else Modifier) {
+            BoxCard(b, w, ui, groups, page, env, editor, cameras, loose = high == null)
+            if (b.items.isEmpty() && !ui.settings.layoutLock) Btn({ editor.pick = b.id }, Modifier.align(Alignment.Center).padding(top = 30.dp).height(48.dp), "Dodaj kanały", style = T.s16)
+        }
+    }
+}, Modifier.fillMaxWidth()) { all, c ->
+    val gap = GAP.dp.roundToPx()
+    val near = 40.dp.roundToPx()
+    fun wide(b: HomeBox) = Constraints.fixedWidth((b.w * unit - GAP).dp.roundToPx())
+    val cards = boxes.indices.map { all[boxes.size + it].measure(wide(boxes[it])) }
+    val top = IntArray(boxes.size)
+    val bottom = IntArray(boxes.size)
+    for (row in boxes.indices.groupBy { boxes[it].y }.toSortedMap().values) {
+        for (i in row) {
+            val b = boxes[i]
+            top[i] = boxes.indices.filter { boxes[it].y < b.y && boxes[it].x < b.right && b.x < boxes[it].right }.maxOfOrNull { bottom[it] + gap } ?: 0
+            bottom[i] = top[i] + cards[i].height
+        }
+        // prawie rowne boksy obok siebie koncza sie w jednej linii
+        val ends = row.map { bottom[it] }
+        for (i in row) bottom[i] = ends.filter { it - bottom[i] in 0..near }.max()
+    }
+    val backs = boxes.indices.map { all[it].measure(Constraints.fixed(cards[it].width, bottom[it] - top[it])) }
+    spots.clear()
+    for (i in boxes.indices) spots[boxes[i].id] = top[i]..bottom[i]
+    layout(c.maxWidth, (bottom.maxOrNull() ?: 0) + 24.dp.roundToPx()) {
+        for ((l, b) in boxes.withIndex()) (b.x * unit).dp.roundToPx().let { x -> backs[l].place(x, top[l]); cards[l].place(x, top[l]) }
     }
 }
 
@@ -369,7 +429,6 @@ private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEdit
     val ready = own || ui.channels.isNotEmpty()
     val hold by rememberUpdatedState(ready && !ui.settings.layoutLock)
     var grid by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    fun save(list: List<HomeBox>) = env.actions.change { it.withLayout(page, list) }
     BackHandler(editor.editing) { editor.stop() }
 
     if (boxes.isEmpty()) {
@@ -381,6 +440,9 @@ private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEdit
         return@BoxWithConstraints
     }
     val shown = drag?.now ?: boxes
+    val loose = !editor.editing && !fixed(ui.settings, page)
+    val isLoose by rememberUpdatedState(loose)
+    val spots = remember { HashMap<Int, IntRange>() }
     // wybrany boks ma byc widoczny takze wtedy, gdy przesuwaja go przyciski
     LaunchedEffect(editor.selected, boxes) {
         val b = boxes.firstOrNull { it.id == editor.selected } ?: return@LaunchedEffect
@@ -392,14 +454,21 @@ private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEdit
         if (head != null) Box(Modifier.padding(bottom = GAP.dp)) { head() }
         val rows = Boxes.rows(shown) + if (editor.editing) 3 else 0
         Box(
-            Modifier.fillMaxWidth().height(maxOf(view - TOP.dp, (rows * Boxes.PITCH + 8).dp)).onGloballyPositioned { grid = it }
+            Modifier.fillMaxWidth().then(if (loose) Modifier.heightIn(min = view - TOP.dp) else Modifier.height(maxOf(view - TOP.dp, (rows * Boxes.PITCH + 8).dp))).onGloballyPositioned { grid = it }
                 .pointerInput(unit) {
+                    /** Pole pod palcem, gdy boksy stoja wedlug tresci: tuz pod najblizszym boksem wyzej. null = na boksie. */
+                    fun looseCell(o: Offset): Pair<Int, Int>? {
+                        val x = (o.x.toDp().value / unit).toInt().coerceIn(0, Boxes.COLUMNS - 1)
+                        val column = now.filter { x in it.x until it.right }
+                        if (column.any { b -> spots[b.id]?.let { o.y.toInt() in it } == true }) return null
+                        return x to (column.filter { b -> (spots[b.id]?.last ?: 0) < o.y }.maxOfOrNull { it.bottom } ?: 0)
+                    }
                     fun cellAt(o: Offset) = (o.x.toDp().value / unit).toInt().coerceIn(0, Boxes.COLUMNS - 1) to (o.y.toDp().value / Boxes.PITCH).toInt()
                     detectTapGestures(
                         onTap = { if (editor.editing) editor.selected = 0 },
-                        onLongPress = { o ->
-                            val (x, y) = cellAt(o)
-                            if (hold && now.none { it.hits(HomeBox(0, "", x, y, 1, 1)) }) {
+                        onLongPress = l@{ o ->
+                            val (x, y) = (if (isLoose) looseCell(o) else cellAt(o)) ?: return@l
+                            if (hold && (isLoose || now.none { it.hits(HomeBox(0, "", x, y, 1, 1)) })) {
                                 editor.cell = x to y
                                 editor.menu = grid?.let { g -> editor.root?.localPositionOf(g, o) } to 0
                             }
@@ -414,6 +483,7 @@ private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEdit
                         drawRoundRect(line, Offset((x * unit).dp.toPx(), (y * Boxes.PITCH).dp.toPx()), Size((unit - GAP).dp.toPx(), (Boxes.PITCH - GAP).dp.toPx()), CornerRadius(12.dp.toPx()), style = dash)
                 },
         ) {
+            if (loose) return@Box LooseBoxes(boxes, unit, ui, groups, page, env, editor, cameras, spots)
             fun left(b: HomeBox) = (b.x * unit).dp
             fun top(b: HomeBox) = (b.y * Boxes.PITCH).dp
             fun wide(b: HomeBox) = (b.w * unit - GAP).dp
@@ -444,7 +514,7 @@ private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEdit
                 fun Modifier.drags(side: Side) = pointerInput(b.id, side, unit) {
                     detectDragGestures(
                         onDragStart = { editor.selected = b.id; moved(side, Offset.Zero, now) },
-                        onDragEnd = { drag?.let { save(it.now) }; drag = null },
+                        onDragEnd = { drag?.let { d -> env.actions.change { s -> s.withLayout(page, d.now).let { if (side == Side.TOP || side == Side.BOTTOM) it.copy(fixedPages = it.fixedPages + page.key) else it } } }; drag = null },
                         onDragCancel = { drag = null },
                     ) { ch, by -> ch.consume(); drag?.let { moved(side, finger + by, it.base) } }
                 }
@@ -511,6 +581,7 @@ internal fun EditBar(ui: UiState, page: BoxPage, actions: Actions, editor: HomeE
     }
     if (b != null) {
         fun put(n: HomeBox) = actions.change { it.withLayout(page, Boxes.put(boxes, n)) }
+        fun high(h: Int) = actions.change { it.withLayout(page, Boxes.put(boxes, b.copy(h = h))).copy(fixedPages = it.fixedPages + page.key) }
         @Composable
         fun Key(icon: ImageVector? = null, text: String? = null, label: String, on: Boolean = true, click: () -> Unit) =
             Btn(click, Modifier.size(48.dp), text, icon, 20, label, T.s24, enabled = on, pad = PaddingValues(0.dp), describe = label)
@@ -522,8 +593,8 @@ internal fun EditBar(ui: UiState, page: BoxPage, actions: Actions, editor: HomeE
         Key(text = "−", label = "węższy", on = b.w > 1) { put(b.copy(w = b.w - 1)) }
         Key(text = "+", label = "szerszy", on = b.w < Boxes.COLUMNS) { put(b.copy(w = b.w + 1)) }
         Txt("Wys.", T.s16, C.Mut, Modifier.padding(start = 12.dp), lines = 1)
-        Key(text = "−", label = "niższy", on = b.h > Boxes.MIN_H) { put(b.copy(h = b.h - 1)) }
-        Key(text = "+", label = "wyższy", on = b.h < Boxes.MAX_H) { put(b.copy(h = b.h + 1)) }
+        Key(text = "−", label = "niższy", on = b.h > Boxes.MIN_H) { high(b.h - 1) }
+        Key(text = "+", label = "wyższy", on = b.h < Boxes.MAX_H) { high(b.h + 1) }
         Spacer(Modifier.width(8.dp))
         Key(Icons.Pen, label = "zmień nazwę") { editor.rename = b.id }
         Key(if (b.cameras == null) Icons.Plus else Icons.UpDown, label = if (b.cameras == null) "kanały w boksie" else "kolejność kamer") { editor.pick = b.id }
@@ -558,7 +629,8 @@ internal fun HomeDialogs(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeE
                 else env.ask(Question("Usunąć boks ${b.title}?", if (page.main) "Znika tylko z ekranu głównego. Kanały zostają na swoich kartach." else "Kanały, których nie ma nigdzie indziej, znajdziesz na pasku „Poza boksami” na dole karty.", "Usuń") { save(Boxes.remove(boxes, b.id)) })
             },
         )
-        MenuBox(at, list) { editor.menu = null }
+        val loose = Entry(Icons.Resize, "Dopasuj wysokość do treści") { actions.change { it.copy(fixedPages = it.fixedPages - page.key) } }
+        MenuBox(at, if (fixed(ui.settings, page)) list + loose else list) { editor.menu = null }
     }
     editor.rename?.let { id ->
         val b = box(id)

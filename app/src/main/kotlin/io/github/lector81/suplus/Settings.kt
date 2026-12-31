@@ -51,7 +51,7 @@ data class Settings(
     val billsTab: Boolean = true,
     val billsHome: Boolean = true,                           // najblizsza oplata na ekranie glownym
     val billsRemind: Boolean = true,
-    val billsBefore: Int = 3,                                // ile dni przed terminem przypomniec
+    val billsBefore: Int = 7,                                // ile dni przed terminem przypomniec
     val checks: List<Bill> = emptyList(),                    // przeglady i ubezpieczenia
     val checksTab: Boolean = true,
     val checksHome: Boolean = true,                          // kafelek, gdy termin jest blisko
@@ -66,6 +66,7 @@ data class Settings(
     val boxes: List<HomeBox>? = null,                        // wlasny uklad ekranu glownego; null = boksy ukladaja sie same
     val pages: Map<String, List<HomeBox>> = emptyMap(),      // wlasne uklady pozostalych kart; bez wpisu karta uklada sie sama
     val pickAny: Boolean = false,                            // do boksow na kartach mozna dodac takze kanaly z innych kart
+    val fixedPages: Set<String> = emptySet(),                // karty, na ktorych uzytkownik sam ustawil wysokosc boksow
     val sideOrder: List<String> = emptyList(),               // kolejnosc lewego paska (bez Domu)
     val sideIcons: Map<String, String> = emptyMap(),         // wlasne ikony lewego paska
     val layoutLock: Boolean = false,                         // przytrzymanie niczego nie zmienia
@@ -218,7 +219,7 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("billst", s.billsTab)
             putBoolean("billsd", s.billsHome)
             putBoolean("billsr", s.billsRemind)
-            putInt("billsb", s.billsBefore)
+            putInt("billsdni", s.billsBefore)
             putString("checks", BillsFile.write(s.checks))
             putBoolean("checkst", s.checksTab)
             putBoolean("checksd", s.checksHome)
@@ -233,6 +234,7 @@ class SettingsStore(context: Context) : PinStore {
             if (s.boxes == null) remove("boxes") else putString("boxes", Boxes.write(s.boxes))
             putString("pages", Boxes.writeAll(s.pages))
             putBoolean("pany", s.pickAny)
+            putString("stale", s.fixedPages.joinToString(","))
             putString("sord", s.sideOrder.joinToString(","))
             putString("sico", s.sideIcons.entries.joinToString(",") { (k, v) -> "$k=$v" })
             putBoolean("lock", s.layoutLock)
@@ -387,7 +389,7 @@ class SettingsStore(context: Context) : PinStore {
             billsTab = prefs.getBoolean("billst", true),
             billsHome = prefs.getBoolean("billsd", true),
             billsRemind = prefs.getBoolean("billsr", true),
-            billsBefore = prefs.getInt("billsb", 3),
+            billsBefore = prefs.getInt("billsdni", 7),
             checks = BillsFile.read(prefs.getString("checks", "") ?: ""),
             checksTab = prefs.getBoolean("checkst", true),
             checksHome = prefs.getBoolean("checksd", true),
@@ -402,6 +404,7 @@ class SettingsStore(context: Context) : PinStore {
             boxes = prefs.getString("boxes", null)?.let { Boxes.read(it) },
             pages = Boxes.readAll(prefs.getString("pages", "").orEmpty()),
             pickAny = prefs.getBoolean("pany", d.pickAny),
+            fixedPages = (prefs.getString("stale", "") ?: "").split(',').filter { it.isNotEmpty() }.toSet(),
             sideOrder = (prefs.getString("sord", "") ?: "").split(',').filter { it.isNotEmpty() },
             sideIcons = (prefs.getString("sico", "") ?: "").split(',').mapNotNull { r -> r.split('=').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap(),
             layoutLock = prefs.getBoolean("lock", false),

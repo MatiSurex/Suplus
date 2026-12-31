@@ -1,5 +1,10 @@
 # Co się zmieniło
 
+## 0.16.0
+- **Boksy dopasowują się do treści:** każdy ma taką wysokość, jakiej potrzebuje, a miejsce po niższym zajmują następne. Gdy sam ustawisz wysokość na jakiejś karcie, zostanie Twoja; „Dopasuj wysokość do treści” w menu boksu przywraca dopasowanie.
+- **Opłaty:** kafelek na ekranie Dom i pierwsze przypomnienie pojawiają się 7 dni przed terminem. Liczbę dni zmienisz w Integracje → Opłaty.
+- Wywóz, opłata i przegląd stoją w jednym wierszu, gdy się mieszczą.
+
 ## 0.15.0
 - **Nowa nazwa i ikona:** aplikacja nazywa się teraz OneHome. Ustawienia, terminy i klucze zostają, a aktualizacje działają jak dotąd.
 

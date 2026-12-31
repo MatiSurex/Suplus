@@ -75,7 +75,7 @@ private fun LocalDate.short(today: LocalDate) = "$dayOfMonth ${MONTHS[monthValue
 
 /** Kafelek na ekranie Dom: najblizsza oplata albo przeglad, bez kwoty, bo ekran widza tez goscie. */
 @Composable
-internal fun BillTile(ui: UiState, book: Book, modifier: Modifier = Modifier, open: () -> Unit) {
+internal fun BillTile(ui: UiState, book: Book, short: Boolean, modifier: Modifier = Modifier, open: () -> Unit) {
     val today = ui.now.toLocalDate()
     val list = unpaid(book.list(ui.settings))
     val b = list.firstOrNull() ?: return
@@ -83,10 +83,10 @@ internal fun BillTile(ui: UiState, book: Book, modifier: Modifier = Modifier, op
     val color = billColor(b.due, today, book.before(ui.settings))
     HomeTile(book.icon(), color, "otwórz terminy", modifier, open) {
         Column(Modifier.weight(1f)) {
-            Txt("${book.tile} · ${dayText(b.due)}", T.s16, C.Mut, lines = 1)
+            Txt("${book.tile} · ${if (short) shortDay(b.due) else dayText(b.due)}", T.s16, C.Mut, lines = 1)
             Txt(b.name + if (more > 0) " i jeszcze $more" else "", T.s20, lines = 1)
         }
-        Txt(billDays(b.due, today), T.s20, if (color == C.Blue) C.Fg else color, lines = 1)
+        Txt(if (short && b.due < today) "po terminie" else billDays(b.due, today), T.s20, if (color == C.Blue) C.Fg else color, lines = 1)
     }
 }
 
@@ -253,10 +253,10 @@ internal fun BillsSetup(ui: UiState, actions: Actions, ask: (Question) -> Unit) 
     Txt("Rachunki dodajesz w zakładce Opłaty. Są zapisane tylko na tym urządzeniu.", T.s16, C.Mut)
     Switch("Zakładka Opłaty", s.billsTab, "Wyłączenie chowa zakładkę i kafelek, rachunki zostają.") { v -> actions.change { it.copy(billsTab = v) } }
     if (!s.billsTab) return@Card
-    Switch("Kafelek na ekranie Dom", s.billsHome, "Pokazuje najbliższą opłatę, bez kwoty.") { v -> actions.change { it.copy(billsHome = v) } }
+    Switch("Kafelek na ekranie Dom", s.billsHome, "Pojawia się dopiero, gdy termin jest blisko albo minął. Bez kwoty.") { v -> actions.change { it.copy(billsHome = v) } }
     Switch("Przypomnienia", s.billsRemind, "Około 8:00: przed terminem, w dniu terminu i dzień po nim. Także gdy aplikacja jest zamknięta.") { v -> actions.change { it.copy(billsRemind = v) } }
     Allow(ui, s.billsRemind, actions)
-    Line("Ile dni wcześniej", "Od tego dnia opłata jest też pomarańczowa.") { for (n in listOf(1, 3, 5, 7)) Option("$n", s.billsBefore == n) { actions.change { it.copy(billsBefore = n) } } }
+    Line("Ile dni wcześniej", "Od tego dnia widać kafelek, a opłata jest pomarańczowa.") { for (n in listOf(3, 5, 7, 14)) Option("$n", s.billsBefore == n) { actions.change { it.copy(billsBefore = n) } } }
     CopyLine(actions, ask)
 }
 

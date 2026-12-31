@@ -32,9 +32,9 @@ class RemindersTest {
 
     @Test
     fun trzyTygodnieWczesniej() {
-        store.update { it.copy(checks = listOf(Bill(1, "Przegląd auta", null, today.plusDays(21), 12)), bills = listOf(Bill(2, "Prąd", 100, today.plusDays(3), 1))) }
+        store.update { it.copy(checks = listOf(Bill(1, "Przegląd auta", null, today.plusDays(21), 12)), bills = listOf(Bill(2, "Prąd", 100, today.plusDays(7), 1))) }
         assertEquals(emptyList<String>(), at(today, hour = 7))                    // w nocy i rano cisza, przypomnienie nie przepada
-        assertEquals(listOf("Prąd Termin płatności: za 3 dni.", "Przegląd auta Termin: za 21 dni."), at(today))
+        assertEquals(listOf("Prąd Termin płatności: za 7 dni.", "Przegląd auta Termin: za 21 dni."), at(today))
         assertEquals(emptyList<String>(), at(today, hour = 20))                   // raz dziennie
         assertEquals(listOf("Przegląd auta Termin: za 7 dni."), at(today.plusDays(14)).filter { "auta" in it })
         assertEquals(listOf("Przegląd auta Termin: dziś."), at(today.plusDays(21)).filter { "auta" in it })

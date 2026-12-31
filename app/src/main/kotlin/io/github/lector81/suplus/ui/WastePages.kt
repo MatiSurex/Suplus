@@ -48,6 +48,7 @@ internal fun wasteColor(w: Waste): Color = when (w.kind()) {
     WasteKind.OTHER -> C.Mut
 }
 
+internal fun shortDay(d: LocalDate) = "%d.%02d".format(d.dayOfMonth, d.monthValue)
 internal fun dayText(d: LocalDate) = "${DAYS[d.dayOfWeek.value - 1]}, ${d.dayOfMonth} ${MONTHS[d.monthValue - 1]}"
 
 @Composable
@@ -72,15 +73,19 @@ internal fun HomeTile(icon: ImageVector, tint: Color, label: String, modifier: M
     }
 }
 
-/** Kafelek na ekranie Dom: zawsze najblizszy wywoz. [narrow] = obok stoi drugi kafelek. */
+/** Nazwy z najblizszego wywozu mieszcza sie w jednej trzeciej ekranu. */
+internal fun wasteFits(ui: UiState): Boolean = wasteDays(ui.settings.waste, ui.now.toLocalDate()).firstOrNull()?.second?.let { l -> l.sumOf { it.title().length + 3 } <= 18 } ?: false
+
+/** Kafelek na ekranie Dom: zawsze najblizszy wywoz. [row] = ile kafelkow stoi w wierszu. */
 @Composable
-internal fun WasteTile(ui: UiState, narrow: Boolean, modifier: Modifier = Modifier, open: () -> Unit) {
+internal fun WasteTile(ui: UiState, row: Int, modifier: Modifier = Modifier, open: () -> Unit) {
+    val narrow = row > 1
     val today = ui.now.toLocalDate()
     val next = wasteDays(ui.settings.waste, today).firstOrNull()
     HomeTile(ROOM_ICONS.getValue("trash").value, next?.let { wasteColor(it.second[0]) } ?: C.TabOff, "otwórz harmonogram", modifier, open) {
         if (next == null) return@HomeTile Txt(OVER, if (narrow) T.s16 else T.s20, C.Orange, Modifier.weight(1f), lines = 2)
         if (narrow) Column(Modifier.weight(1f)) {
-            Txt("WYWÓZ · ${dayText(next.first)}", T.s16, C.Mut, lines = 1)
+            Txt("WYWÓZ · ${if (row > 2) shortDay(next.first) else dayText(next.first)}", T.s16, C.Mut, lines = 1)
             Names(next.second, T.s16, Modifier.padding(top = 4.dp))
         } else {
             Column(Modifier.width(250.dp)) {

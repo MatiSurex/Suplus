@@ -93,6 +93,18 @@ object Boxes {
         }
     }
 
+    /** Wysokosc kazdego boksu wedlug [high], a miejsce po nizszych zajmuja te z dolu. */
+    fun fit(all: List<HomeBox>, high: (HomeBox) -> Int): List<HomeBox> {
+        val placed = ArrayList<HomeBox>()
+        // najpierw wyzsze schodza sobie z drogi, potem wszystko idzie w gore
+        for (r in all.sortedWith(compareBy({ it.y }, { it.x }))) {
+            var c = r.copy(h = high(r).coerceIn(MIN_H, MAX_H))
+            while (true) c = c.copy(y = placed.filter { it.hits(c) }.maxOfOrNull { it.bottom } ?: break)
+            placed += c
+        }
+        return rise(placed)
+    }
+
     /** Kazdy boks idzie w gore, az na cos trafi. */
     private fun rise(all: List<HomeBox>): List<HomeBox> {
         val placed = ArrayList<HomeBox>()

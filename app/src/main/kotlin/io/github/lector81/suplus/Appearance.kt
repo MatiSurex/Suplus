@@ -33,6 +33,7 @@ object Appearance {
         put("grupy", JSONArray(s.homeGroups))
         put("kolejnosc", JSONArray(s.order))
         put("ukryte", JSONArray(s.hidden.toList()))
+        put("staleWysokosci", JSONArray(s.fixedPages.toList()))
         put("pasek", JSONArray(s.sideOrder))
         put("ikonyPaska", JSONObject(s.sideIcons))
         put("bramy", JSONObject().also { o -> s.gateLooks.forEach { (k, v) -> o.put("$k", v.name) } })
@@ -62,6 +63,7 @@ object Appearance {
             pages = texts("karty").filterKeys(::plain).mapValues { Boxes.read(it.value) },
             pickAny = o.optBoolean("dowolne"),
             favourites = ints("ulubione"), homePicked = o.optBoolean("wlasnyWybor"), homeScenes = ints("sceny"), homeGroups = ints("grupy"), order = ints("kolejnosc"), hidden = ints("ukryte").toSet(),
+            fixedPages = o.optJSONArray("staleWysokosci")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter(::plain) }.orEmpty().toSet(),
             sideOrder = o.optJSONArray("pasek")?.let { a -> (0 until a.length()).map { a.optString(it) }.filter(::plain) }.orEmpty(),
             sideIcons = texts("ikonyPaska").filter { plain(it.key) && plain(it.value) },
             gateLooks = texts("bramy").mapNotNull { (k, v) -> k.toIntOrNull()?.let { id -> GateLook.entries.firstOrNull { it.name == v }?.let { id to it } } }.toMap(),

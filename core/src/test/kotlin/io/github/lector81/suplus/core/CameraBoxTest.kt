@@ -35,3 +35,13 @@ class CameraBoxTest {
         assertEquals(all, Boxes.cameras(Boxes.cameras(all, 4), 0))
     }
 }
+
+class FitTest {
+    /** Nizszy boks zwalnia miejsce, a wyzszy je zabiera; kolumny sa niezalezne. */
+    @Test
+    fun wysokoscWedlugTresci() {
+        val all = listOf(HomeBox(1, "A", 0, 0, 2, 5), HomeBox(2, "B", 2, 0, 2, 5), HomeBox(3, "C", 0, 5, 2, 3), HomeBox(4, "D", 2, 5, 2, 3))
+        val out = Boxes.fit(all) { if (it.id == 2) 2 else if (it.id == 1) 6 else it.h }.associate { it.title to listOf(it.x, it.y, it.h) }
+        assertEquals(mapOf("A" to listOf(0, 0, 6), "B" to listOf(2, 0, 2), "C" to listOf(0, 6, 3), "D" to listOf(2, 2, 3)), out)
+    }
+}

@@ -1,5 +1,6 @@
 package io.github.lector81.suplus
 
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertIsNotEnabled
 import io.github.lector81.suplus.core.Paid
 import io.github.lector81.suplus.core.Bill
@@ -1791,7 +1792,8 @@ class EkranyTest {
         rule.onNodeWithContentDescription("dolny bok: WIECZÓR").performTouchInput { down(center); repeat(8) { moveBy(Offset(0f, 21f)) } }
         shot("boksy-08")
         rule.onRoot().performTouchInput { up() }
-        assertEquals(listOf(2, 3, 1, 5), place(saved.named("WIECZÓR")))
+        assertEquals(listOf(2, 3, 1, 6), place(saved.named("WIECZÓR")))          // trzy kanaly potrzebuja czterech wierszy
+        assertEquals(setOf("dom"), ui.settings.fixedPages)                       // od teraz wysokosci ustawia uzytkownik
         // przeciagniecie na sasiada zamienia boksy miejscami
         rule.onNodeWithContentDescription("przesuń boks: WIECZÓR").performTouchInput { down(center); repeat(10) { moveBy(Offset(30f, 0f)) } }
         shot("boksy-09")
@@ -1845,7 +1847,7 @@ class EkranyTest {
     @Test
     fun malyBoksPokazujeReszte() {
         val c = { ids: IntRange -> ids.map { BoxItem(ItemKind.CHANNEL, it) } }
-        open(state.copy(settings = state.settings.copy(boxes = listOf(
+        open(state.copy(settings = state.settings.copy(fixedPages = setOf("dom"), boxes = listOf(
             HomeBox(1, "RÓŻNE", 0, 0, 1, 4, c(3..9)), HomeBox(2, "SALON", 1, 0, 2, 4, c(14..19)), HomeBox(3, "PUSTY", 3, 0, 1, 2), HomeBox(4, "WSZYSTKO", 0, 4, 4, 4, c(1..20)),
         ))))
         shot("ekran-boksy-mieszane")
@@ -1853,6 +1855,35 @@ class EkranyTest {
         shot("okno-calego-boksu")
         rule.onNodeWithText("Zamknij").performClick()
         rule.onNodeWithText("Dodaj kanały").assertIsDisplayed()
+    }
+
+    /** Kafelek oplaty: dopiero 7 dni przed terminem. */
+    @Test
+    fun kafelekOplatyTydzienWczesniej() {
+        val day = state.now.toLocalDate()
+        fun bills(d: Long) = state.settings.copy(bills = listOf(io.github.lector81.suplus.core.Bill(1, "Woda", 100, day.plusDays(d), 1)))
+        open(state.copy(settings = bills(8)))
+        rule.onNodeWithText("OPŁATA", substring = true).assertDoesNotExist()
+        ui = ui.copy(settings = bills(7))
+        rule.waitForIdle()
+        rule.onNodeWithText("OPŁATA", substring = true).assertIsDisplayed()
+    }
+
+    /** Boks ma wysokosc swojej tresci, takze we wlasnym ukladzie, i oddaje miejsce nastepnemu; reczna wysokosc mozna cofnac. */
+    @Test
+    fun boksyWedlugTresci() {
+        val c = { ids: IntRange -> ids.map { BoxItem(ItemKind.CHANNEL, it) } }
+        val all = listOf(HomeBox(1, "DUZY", 0, 0, 2, 9, c(3..4)), HomeBox(2, "OBOK", 2, 0, 2, 2, c(5..12)), HomeBox(3, "NIZEJ", 0, 9, 2, 3, c(14..15)))
+        fun top() = rule.onNodeWithText("NIZEJ").getUnclippedBoundsInRoot().top.value
+        open(state.copy(settings = state.settings.copy(boxes = all, fixedPages = setOf("dom"))))
+        val before = top()
+        rule.onNodeWithText("DUZY").performTouchInput { longClick() }
+        rule.onNodeWithText("Dopasuj wysokość do treści").performClick()
+        rule.waitForIdle()
+        assertEquals(emptySet<String>(), ui.settings.fixedPages)
+        assertTrue("$before -> ${top()}", top() < before - 300)
+        rule.onNodeWithText("jeszcze", substring = true).assertDoesNotExist()
+        shot("boksy-dopasowane")
     }
 
     /** Lector: wielkosc kafelkow osobno dla kazdego boksu. */
