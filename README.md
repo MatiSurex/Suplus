@@ -5,7 +5,9 @@
 **Nieoficjalny panel [SUPLA](https://www.supla.org) na tablet z Androidem.** Łączy się z SUPLA Cloud tak jak aplikacja na telefonie, ale pokazuje cały dom
 na jednym, dużym ekranie: na ścianie, na biurku albo na starym tablecie z szuflady. Nie potrzebuje serwera w domu i jest darmowy.
 
-**[Pobierz najnowszą wersję](https://github.com/Lector81/Suplus/releases/latest/download/Suplus.apk)** · [Co nowego](ZMIANY.md) · [Instalacja](#instalacja) · [Pierwsze uruchomienie](#pierwsze-uruchomienie) · [Kilka tabletów](#ten-sam-układ-na-kilku-urządzeniach) · [Wesprzyj projekt](#wesprzyj-projekt)
+> „Suplus Dom” to odmiana [Suplusa](https://github.com/Lector81/Suplus) z kamerami UniFi Protect i pompą ciepła NIBE. Instaluje się obok oryginału i pobiera aktualizacje z tego repozytorium.
+
+**[Pobierz najnowszą wersję](https://github.com/MatiSurex/Suplus/releases/latest/download/Suplus.apk)** · [Co nowego](ZMIANY.md) · [Instalacja](#instalacja) · [Pierwsze uruchomienie](#pierwsze-uruchomienie) · [Kilka tabletów](#ten-sam-układ-na-kilku-urządzeniach) · [Wesprzyj projekt](#wesprzyj-projekt)
 
 ![Najważniejsze ekrany Suplusa](grafiki/pokaz.gif)
 
@@ -133,7 +135,7 @@ Powiadomienia tworzy sam Suplus i tylko wtedy, gdy jest na ekranie. Powiadomieni
 
 ## Instalacja
 
-1. Na tablecie pobierz [Suplus.apk](https://github.com/Lector81/Suplus/releases/latest/download/Suplus.apk). Ten link zawsze prowadzi do najnowszej podpisanej wersji.
+1. Na tablecie pobierz [Suplus.apk](https://github.com/MatiSurex/Suplus/releases/latest/download/Suplus.apk). Ten link zawsze prowadzi do najnowszej podpisanej wersji.
 2. Otwórz pobrany plik i zezwól na instalację z tego źródła. Play Protect może ostrzegać, bo aplikacja nie pochodzi ze Sklepu Play.
 
 ## Pierwsze uruchomienie

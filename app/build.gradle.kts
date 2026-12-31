@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val wersja = "0.6.4"                                          // nowy numer + sekcja w ZMIANY.md = nowe wydanie, automatycznie
+val wersja = "0.7.0"                                          // nowy numer + sekcja w ZMIANY.md = nowe wydanie, automatycznie
 
 fun numer(v: String) = v.split('.').map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
 
@@ -13,13 +13,13 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "io.github.lector81.suplus"
+        applicationId = "io.github.matisurex.suplus"          // inna niz w oryginale: obie aplikacje moga byc na jednym tablecie
         minSdk = 26
         targetSdk = 35
         val v = findProperty("wersjaProbna") as String? ?: wersja   // -PwersjaProbna: plik do proby aktualizacji
         versionCode = numer(v)
         versionName = v
-        buildConfigField("String", "REPO", "\"Lector81/Suplus\"")
+        buildConfigField("String", "REPO", "\"MatiSurex/Suplus\"")
         buildConfigField("String", "PLIK", "\"Suplus.apk\"")    // plik wydania, ktory pobiera aktualizacja
     }
 
@@ -56,7 +56,7 @@ android {
             matchingFallbacks += "release"
         }
         debug { resValue("string", "app_name", "Suplus debug"); applicationIdSuffix = ".debug" }
-        release { resValue("string", "app_name", "Suplus") }
+        release { resValue("string", "app_name", "Suplus Dom") }
     }
 
     signingConfigs.getByName("debug") {

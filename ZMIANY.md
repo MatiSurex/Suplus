@@ -1,5 +1,10 @@
 # Co się zmieniło
 
+## 0.7.0
+- **Suplus Dom:** osobna aplikacja, która może stać obok oryginalnego Suplusa i pobiera aktualizacje z repozytorium MatiSurex/Suplus.
+- **Kamery UniFi Protect:** obraz na żywo na ekranie Dom i w zakładce Kamery, a po dotknięciu duży podgląd (Integracje → Kamery UniFi).
+- **Pompa ciepła NIBE** przez emulator MODBUS40 (esphome-nibe): temperatury, praca, alarmy oraz ustawianie ogrzewania i ciepłej wody (Integracje → Pompa NIBE).
+
 ## 0.6.4
 - **Furtka i drzwi z dwoma czujnikami:** wskaż czujnik otwarcia i czujnik zamka, także taki, który nie jest przypisany w SUPLA. Panel odróżnia wtedy „Zamknięta na klucz” od „Zamknięta, zamek otwarty”: na kafelku małą kłódką, a także w odpowiedzi głosem i w powiadomieniach. Przytrzymaj kafelek furtki albo drzwi.
 - **Dłuższe wykresy:** oprócz 24 godzin, 7 i 30 dni także 90 dni i rok. Strzałki przechodzą do poprzednich dni, tygodni, miesięcy, kwartałów i lat, a pod wykresem widać sumę zużycia.

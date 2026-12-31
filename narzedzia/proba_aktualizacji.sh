@@ -1,7 +1,7 @@
 #!/bin/sh
 # Prawdziwa aktualizacja na emulatorze: bez zgody uzytkownika nic sie nie instaluje, po zgodzie nowa wersja sie instaluje i panel wraca na ekran.
 # Uzycie: narzedzia/proba_aktualizacji.sh stara.apk nowa.apk   (wersje debug, nowa ma numer 9.9.9)
-P=io.github.lector81.suplus.debug
+P=io.github.matisurex.suplus.debug
 wersja() { adb shell dumpsys package $P | sed -n 's/^ *versionName=//p' | head -1 | tr -d '\r'; }
 widac() { adb shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -q "$P/"; }
 koniec() {
