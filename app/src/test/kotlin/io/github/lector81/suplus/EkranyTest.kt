@@ -2167,6 +2167,27 @@ class EkranyTest {
         assertEquals("wczytaj", sent.last())
     }
 
+    /** Dwie kamery: pol szerokosci, a obok staje boks, ktory sie tam miesci. */
+    @Test
+    fun kamerySzerokosc() {
+        val two = withWaste.copy(cameras = withCameras.cameras.let { it.copy(list = it.list.take(2)) }, settings = withWaste.settings.copy(camHost = "192.168.1.1", camKey = "klucz"))
+        var ui by mutableStateOf(two)
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live) }
+        shot("panel-dom-kamery-dwie")
+        val at = { text: String -> rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot }
+        assertEquals(at("KAMERY").top, at("TERMOSTATY").top, 2f)
+        assertTrue(at("BRAMY").top > at("KAMERY").top + 100)
+        // usuniecie boksu wylacza kamery na ekranie Dom i nie rusza ukladu
+        rule.onNodeWithText("KAMERY").performTouchInput { longClick() }
+        rule.onNodeWithText("Kanały i kolejność").assertDoesNotExist()
+        rule.onNodeWithText("Usuń boks").performClick()
+        rule.onNodeWithText("Usuń").performClick()
+        assertEquals(false to null, ui.settings.camHome to ui.settings.boxes)
+        rule.onNodeWithText("KAMERY").assertDoesNotExist()
+        assertEquals(at("BRAMY").top, at("TERMOSTATY").top, 2f)
+    }
+
     @Test
     fun terminyNadKamerami() {
         show(withCameras.copy(settings = withCameras.settings.copy(waste = withWaste.settings.waste)))

@@ -1,5 +1,9 @@
 # Co się zmieniło
 
+## 0.12.0
+- **Kamery na ekranie Dom:** boks ma szerokość zależną od liczby kamer, a wolne miejsce obok zajmują inne boksy, np. czujniki.
+- Boks kamer można przesuwać, zwężać i powiększać jak każdy inny: przytrzymaj jego tytuł i wybierz „Zmień wielkość i miejsce”.
+
 ## 0.11.1
 - **Ekran Dom:** najbliższy wywóz śmieci, opłaty i przeglądy są teraz nad kamerami.
 

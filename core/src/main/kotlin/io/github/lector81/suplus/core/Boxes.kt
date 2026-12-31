@@ -2,8 +2,8 @@ package io.github.lector81.suplus.core
 
 import kotlin.math.ceil
 
-/** Co moze stac w boksie: kanal, scena albo grupa. */
-enum class ItemKind(val mark: Char) { CHANNEL('c'), SCENE('s'), GROUP('g') }
+/** Co moze stac w boksie: kanal, scena, grupa albo podglad kamer (numer = ile ich bylo, gdy boks dostal swoja szerokosc). */
+enum class ItemKind(val mark: Char) { CHANNEL('c'), SCENE('s'), GROUP('g'), CAMERAS('k') }
 
 data class BoxItem(val kind: ItemKind, val id: Int) {
     override fun toString() = "${kind.mark}$id"
@@ -21,6 +21,8 @@ data class HomeBox(
 ) {
     val right get() = x + w
     val bottom get() = y + h
+    /** null = zwykly boks. */
+    val cameras get() = items.firstOrNull { it.kind == ItemKind.CAMERAS }?.id
     fun hits(o: HomeBox) = id != o.id && x < o.right && o.x < right && y < o.bottom && o.y < bottom
 }
 
@@ -30,6 +32,8 @@ object Boxes {
     const val MIN_H = 2
     const val MAX_H = 24
     const val NEW_H = 3
+    const val CAMERA_H = 3
+    private const val CAMERAS_ID = 900
 
     fun rows(all: List<HomeBox>): Int = all.maxOfOrNull { it.bottom } ?: 0
 
@@ -75,6 +79,29 @@ object Boxes {
     fun tidy(all: List<HomeBox>): List<HomeBox> {
         val used = BooleanArray(rows(all)).also { u -> for (b in all) for (y in b.y until b.bottom) u[y] = true }
         return all.map { b -> b.copy(y = b.y - (0 until b.y).count { !used[it] }) }.sortedWith(compareBy({ it.y }, { it.x }, { it.id }))
+    }
+
+    /** Boks kamer: tyle kolumn, ile kamer. Nowy staje na gorze, a reszta wypelnia miejsce obok i pod nim. */
+    fun cameras(all: List<HomeBox>, count: Int): List<HomeBox> {
+        val old = all.firstOrNull { it.cameras != null }
+        val item = listOf(BoxItem(ItemKind.CAMERAS, count))
+        return when {
+            count == 0 -> if (old == null) all else rise(all - old)
+            old == null -> put(all, HomeBox(maxOf(nextId(all), CAMERAS_ID), "KAMERY", 0, 0, count.coerceIn(1, COLUMNS), CAMERA_H, item))
+            old.cameras == count -> all
+            else -> put(all, old.copy(w = count.coerceIn(1, COLUMNS), items = item))
+        }
+    }
+
+    /** Kazdy boks idzie w gore, az na cos trafi. */
+    private fun rise(all: List<HomeBox>): List<HomeBox> {
+        val placed = ArrayList<HomeBox>()
+        for (r in all.sortedWith(compareBy({ it.y }, { it.x }))) {
+            var c = r
+            while (c.y > 0) { val up = c.copy(y = c.y - 1); if (placed.any { it.hits(up) }) break; c = up }
+            placed += c
+        }
+        return tidy(placed)
     }
 
     fun nextId(all: List<HomeBox>) = (all.maxOfOrNull { it.id } ?: 0) + 1

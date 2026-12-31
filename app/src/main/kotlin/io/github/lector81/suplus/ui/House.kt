@@ -1,5 +1,8 @@
 package io.github.lector81.suplus.ui
 
+import io.github.lector81.suplus.core.Boxes
+import io.github.lector81.suplus.core.HomeBox
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -69,24 +72,26 @@ internal fun CamerasPage(ui: UiState, actions: Actions, live: Boolean, open: (St
     }
 }
 
-/** Kamery na gorze ekranu glownego: do czterech w rzedzie, reszta jest w zakladce. Karta jest dopiero, gdy konsola podala kamery; bledy polaczenia widac w zakladce. */
+/** Ile kamer pokazuje boks: po jednej na kolumne, a w wyzszym w kilku rzedach. */
+internal fun camerasIn(b: HomeBox) = b.w * maxOf(1, b.h / Boxes.CAMERA_H)
+
+/** Kamery w boksie na ekranie Dom, w takim ukladzie, zeby obrazy byly jak najwieksze. */
 @Composable
-internal fun CamerasStrip(ui: UiState, live: Boolean, all: () -> Unit, open: (String) -> Unit) {
-    val c = ui.cameras
-    Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(20.dp)).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.height(36.dp), verticalAlignment = Alignment.CenterVertically) {
-            Txt("KAMERY", T.s16.copy(letterSpacing = T.s16.fontSize / 16), C.Mut, Modifier.weight(1f), lines = 1)
-            if (c.list.size > STRIP) Btn(all, Modifier.height(36.dp), "Wszystkie (${c.list.size})", style = T.s16)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val row = c.list.take(STRIP)
-            for (x in row) CameraTile(x, c.shots[x.id], ui, live, Modifier.weight(1f)) { open(x.id) }
-            repeat(STRIP - row.size) { Spacer(Modifier.weight(1f)) }
+internal fun CamerasGrid(ui: UiState, max: Int, slot: CameraSlot) = BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+    val list = ui.cameras.list.take(max)
+    if (list.isEmpty()) return@BoxWithConstraints
+    val gap = 12f
+    fun wide(columns: Int): Float {
+        val rows = (list.size + columns - 1) / columns
+        return minOf((maxWidth.value - gap * (columns - 1)) / columns, (maxHeight.value - gap * (rows - 1)) / rows * 16 / 9)
+    }
+    val columns = (1..list.size).maxBy(::wide)
+    Column(verticalArrangement = Arrangement.spacedBy(gap.dp)) {
+        for (row in list.chunked(columns)) Row(horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
+            for (x in row) CameraTile(x, ui.cameras.shots[x.id], ui, slot.live, Modifier.width(wide(columns).dp)) { slot.open(x.id) }
         }
     }
 }
-
-private const val STRIP = 4
 
 @Composable
 private fun ConsoleError(ui: UiState, actions: Actions) = Column(
@@ -171,7 +176,7 @@ internal fun CamerasSetup(ui: UiState, actions: Actions) = Card("KAMERY UNIFI PR
         else if (ui.cameras.error.isNotEmpty()) Txt(ui.cameras.error, T.s20, C.Orange)
         Buttons(s.camHost.isNotEmpty(), save) { host = ""; key = ""; actions.change { it.copy(camHost = "", camKey = "") } }
     }
-    Switch("Kamery na ekranie Dom", s.camHome, "Do czterech kamer na górze ekranu głównego, gdy konsola jest połączona. Pozostałe są w zakładce Kamery.") { v -> actions.change { it.copy(camHome = v) } }
+    Switch("Kamery na ekranie Dom", s.camHome, "Boks z kamerami, gdy konsola jest połączona. Jego szerokość zależy od liczby kamer. Przesuniesz go i powiększysz jak inne boksy.") { v -> actions.change { it.copy(camHome = v) } }
     Txt("Obraz jest na żywo, bez dźwięku. Panel włącza do tego w konsoli strumień RTSPS. Zanim film ruszy albo gdy się przerwie, widać zdjęcia. Klucz zostaje na tym tablecie i nie trafia do kopii wyglądu.", T.s16, C.Mut)
 }
 

@@ -156,6 +156,7 @@ data class Settings(
         ItemKind.CHANNEL -> favourites
         ItemKind.SCENE -> homeScenes
         ItemKind.GROUP -> homeGroups
+        ItemKind.CAMERAS -> emptyList()
     }
 
     /** Dodaje do ekranu glownego albo zabiera; [title] = nazwa boksu, do ktorego trafi we wlasnym ukladzie. */
@@ -166,6 +167,7 @@ data class Settings(
             ItemKind.CHANNEL -> copy(favourites = flip(favourites), homePicked = true)
             ItemKind.SCENE -> copy(homeScenes = flip(homeScenes))
             ItemKind.GROUP -> copy(homeGroups = flip(homeGroups))
+            ItemKind.CAMERAS -> this
         }
     }
 
