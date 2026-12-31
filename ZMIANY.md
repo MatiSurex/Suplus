@@ -1,5 +1,9 @@
 # Co się zmieniło
 
+## 0.7.2
+- Poprawka: w Wygląd → Kanały przycisk „Ekran główny” jest zaznaczony przy każdym kanale, który naprawdę widać na ekranie Dom, także gdy wybrał go panel. Odznaczenie zabiera tylko ten kanał.
+- Poprawka: odznaczenie ostatniego kanału nie przywraca już wszystkich. Do wyboru przez panel wraca przycisk „Wybieraj automatycznie”.
+
 ## 0.7.1
 - **Kamery na ekranie Dom** pojawiają się dopiero, gdy panel wykryje jakąś kamerę. Błąd połączenia z konsolą widać tylko w zakładce Kamery i w ustawieniach.
 

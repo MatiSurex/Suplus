@@ -46,7 +46,8 @@ class PanelTest {
     fun zakladki() {
         val all = listOf(ch(1, 20), ch(2, 60, parent = 1), ch(3, 110), ch(4, 40), ch(5, 140), ch(6, 0))
         assertEquals(setOf(Tab.HOME, Tab.PANEL, Tab.GATES, Tab.SHUTTERS, Tab.CLIMATE, Tab.LIGHTS), visibleTabs(all, emptySet()))
-        assertEquals(listOf(1, 3, 5, 4), channelsFor(Tab.HOME, all, emptyList(), emptySet()).map { it.id })
+        assertEquals(listOf(1, 3, 5, 4), channelsFor(Tab.HOME, all, null, emptySet()).map { it.id })
+        assertEquals(emptyList(), channelsFor(Tab.HOME, all, emptyList(), emptySet()))   // wszystko odznaczone
         assertEquals(listOf(5, 1), channelsFor(Tab.HOME, all, listOf(5, 99, 1, 3), setOf(3)).map { it.id })
         assertEquals(listOf(3), channelsFor(Tab.SHUTTERS, all, listOf(5), emptySet()).map { it.id })
     }

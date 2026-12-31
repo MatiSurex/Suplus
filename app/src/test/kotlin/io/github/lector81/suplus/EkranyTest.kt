@@ -96,6 +96,10 @@ import io.github.lector81.suplus.core.viewsOf
 import io.github.lector81.suplus.ui.Actions
 import io.github.lector81.suplus.ui.Page
 import io.github.lector81.suplus.ui.PanelScreen
+import io.github.lector81.suplus.ui.pagesOf
+import io.github.lector81.suplus.ui.boxesOf
+import io.github.lector81.suplus.ui.flipChannelHome
+import io.github.lector81.suplus.ui.channelOnHome
 import io.github.lector81.suplus.ui.UiState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -1872,6 +1876,26 @@ class EkranyTest {
         rule.onNodeWithText("Zmień nazwę").assertDoesNotExist()
         rule.onNodeWithText("Klimat").performTouchInput { longClick() }
         rule.onNodeWithText("Zmień ikonę").assertDoesNotExist()
+    }
+
+    /** Przyciski pokazuja to, co naprawde widac, a odznaczenie zabiera tylko ten jeden kanal. */
+    @Test
+    fun odznaczanieZEkranuGlownego() {
+        var ui by mutableStateOf(set { copy(favourites = emptyList()) })
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.CHANNELS) }
+        fun visible() = ui.channels.map { it.id }.filter { channelOnHome(ui, it) }
+        val auto = visible()
+        assertEquals(true, 1 in auto && auto.size > 3)
+        rule.onNode(hasSetTextAction()).performTextInput("Brama wjazdowa")
+        rule.onNodeWithText("Ekran główny").performClick()
+        assertEquals(auto - 1, visible())
+        for (id in visible()) ui = ui.copy(settings = ui.settings.flipChannelHome(ui, id, ""))
+        assertEquals(emptyList<Int>(), visible())                                 // odznaczenie ostatniego nie przywraca wszystkich
+        assertEquals(emptyList<Int>(), boxesOf(ui, pagesOf(ui).first { it.main }).flatMap { it.items }.filter { it.kind == ItemKind.CHANNEL }.map { it.id })
+        rule.onNodeWithContentDescription("wyczyść").performClick()
+        rule.onNodeWithText("Wybieraj automatycznie").performClick()
+        assertEquals(auto, visible())
     }
 
     @Test

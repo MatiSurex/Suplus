@@ -297,9 +297,9 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                             else if (boxed) BoxesPage(ui, here!!, env, home, if (tab == Tab.HOME && ui.settings.showsCamerasHome && ui.cameras.list.isNotEmpty() && !home.editing) ({ CamerasStrip(ui, camera == null, { tab = Tab.CAMERAS }) { camera = it } }) else null)
                             else BoxWithConstraints(Modifier.fillMaxSize()) {
                                 val width = maxWidth.value.toInt()
-                                val list = remember(ui.channels, ui.settings.favourites, hidden, ui.settings.order) {
+                                val list = remember(ui.channels, ui.settings.homeChannels, hidden, ui.settings.order) {
                                     val all = ordered(ui.channels, ui.settings.order)
-                                    if (tab == Tab.ROOM) channelsIn(room, all, hidden) else channelsFor(tab, all, ui.settings.favourites, hidden)
+                                    if (tab == Tab.ROOM) channelsIn(room, all, hidden) else channelsFor(tab, all, ui.settings.homeChannels, hidden)
                                 }
                                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                                     if (list.isEmpty()) Txt(

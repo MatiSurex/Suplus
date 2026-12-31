@@ -39,7 +39,8 @@ data class Settings(
     val pumpHost: String = "",                               // bramka NibeGW pompy ciepla
 
     // kanaly
-    val favourites: List<Int> = emptyList(),                 // ekran glowny w kolejnosci; pusta lista = wybor automatyczny
+    val favourites: List<Int> = emptyList(),                 // ekran glowny w kolejnosci
+    val homePicked: Boolean = false,                         // uzytkownik wybral kanaly sam, wiec pusta lista tez jest wyborem
     val homeScenes: List<Int> = emptyList(),                 // sceny i grupy na ekranie glownym
     val homeGroups: List<Int> = emptyList(),
     val boxes: List<HomeBox>? = null,                        // wlasny uklad ekranu glownego; null = boksy ukladaja sie same
@@ -132,6 +133,9 @@ data class Settings(
         notifyFlip = notifyFlip - channels.filter { noticeType(it.func) == t }.map { it.id }.toSet(),
     )
 
+    /** Kanaly wybrane na ekran glowny; null = wybiera je panel. */
+    val homeChannels: List<Int>? get() = favourites.takeIf { homePicked || it.isNotEmpty() }
+
     /** Czy pozycja jest wybrana na ekran glowny. */
     fun onHome(i: BoxItem): Boolean = if (boxes != null) Boxes.has(boxes, i) else i.id in when (i.kind) {
         ItemKind.CHANNEL -> favourites
@@ -144,7 +148,7 @@ data class Settings(
         if (boxes != null) return copy(boxes = if (onHome(i)) Boxes.take(boxes, i) else Boxes.give(boxes, i, title))
         fun flip(l: List<Int>) = if (i.id in l) l - i.id else l + i.id
         return when (i.kind) {
-            ItemKind.CHANNEL -> copy(favourites = flip(favourites))
+            ItemKind.CHANNEL -> copy(favourites = flip(favourites), homePicked = true)
             ItemKind.SCENE -> copy(homeScenes = flip(homeScenes))
             ItemKind.GROUP -> copy(homeGroups = flip(homeGroups))
         }
@@ -182,6 +186,7 @@ class SettingsStore(context: Context) : PinStore {
             putString("pumph", s.pumpHost)
             putBoolean("setup", s.setupDone)
             putString("fav", s.favourites.joinToString(","))
+            putBoolean("favown", s.homePicked)
             putString("fsc", s.homeScenes.joinToString(","))
             putString("fgr", s.homeGroups.joinToString(","))
             putInt("back", s.homeAfter)
@@ -322,6 +327,7 @@ class SettingsStore(context: Context) : PinStore {
             pumpHost = prefs.getString("pumph", "") ?: "",
             setupDone = prefs.getBoolean("setup", false),
             favourites = ids("fav"),
+            homePicked = prefs.getBoolean("favown", false),
             homeScenes = ids("fsc"),
             homeGroups = ids("fgr"),
             homeAfter = prefs.getInt("back", d.homeAfter).coerceIn(0, 60),

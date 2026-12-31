@@ -801,15 +801,17 @@ private fun ChannelsPage(ui: UiState, actions: Actions) {
             if (s.boxes != null) Card("EKRAN GŁÓWNY") {
                 Txt("Masz własny układ boksów. Przycisk „Ekran główny” niżej dopisuje kanał do boksu z jego rodzajem albo go zabiera. Kolejność zmienisz w boksie: przytrzymaj jego tytuł.", T.s16, C.Mut)
             } else Card("EKRAN GŁÓWNY") {
-                if (s.favourites.isEmpty()) Txt("Panel sam wybiera kanały. Aby ustawić własną kolejność, zaznacz niżej „Ekran główny” przy wybranych kanałach.", T.s16, C.Mut)
+                if (s.homeChannels == null) Txt("Panel sam wybiera kanały, są one niżej zaznaczone. Aby zmienić wybór, dotknij „Ekran główny” przy kanale.", T.s16, C.Mut)
+                else if (s.favourites.isEmpty()) Txt("Na ekranie głównym nie ma żadnych kanałów. Dodasz je niżej przyciskiem „Ekran główny”.", T.s16, C.Mut)
                 for ((i, id) in s.favourites.withIndex()) Line(byId[id]?.name ?: "Kanał $id (niewidoczny)") {
                     fun swap(d: Int) = actions.change { c ->
                         c.copy(favourites = c.favourites.toMutableList().apply { if (i + d in indices && i in indices) add(i + d, removeAt(i)) })
                     }
                     Btn({ swap(-1) }, Modifier.size(48.dp), icon = Icons.Up, label = "wyżej", enabled = i > 0)
                     Btn({ swap(1) }, Modifier.size(48.dp), icon = Icons.Down, label = "niżej", enabled = i < s.favourites.size - 1)
-                    Btn({ actions.change { it.copy(favourites = it.favourites - id) } }, Modifier.height(48.dp), "Usuń", style = T.s16)
+                    Btn({ actions.change { it.copy(favourites = it.favourites - id, homePicked = true) } }, Modifier.height(48.dp), "Usuń", style = T.s16)
                 }
+                if (s.homeChannels != null) Btn({ actions.change { it.copy(favourites = emptyList(), homePicked = false) } }, Modifier.height(48.dp), "Wybieraj automatycznie", style = T.s16)
             }
         }
         if (!searching && groups.isNotEmpty()) item {
@@ -885,8 +887,7 @@ internal fun ChannelSwitches(v: ChannelView, ui: UiState, actions: Actions) = Co
     val s = ui.settings
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         fun flip(set: Set<Int>) = if (v.id in set) set - v.id else set + v.id
-        val item = BoxItem(ItemKind.CHANNEL, v.id)
-        if (!v.child) Option("Ekran główny", s.onHome(item)) { actions.change { it.flipHome(item, sectionOf(v, true).title) } }
+        if (!v.child) Option("Ekran główny", channelOnHome(ui, v.id)) { actions.change { it.flipChannelHome(ui, v.id, sectionOf(v, true).title) } }
         if (!v.child) Option("Ukryj", v.id in s.hidden) { actions.change { it.copy(hidden = flip(it.hidden)) } }
         if (canWarn(v.func)) Option("Ostrzegaj", v.id in s.warn) { actions.change { it.copy(warn = flip(it.warn)) } }
         if (canNotify(v.func)) Option("Powiadamiaj", s.notifies(v.id, v.func)) { actions.change { it.copy(notifyFlip = flip(it.notifyFlip)) } }

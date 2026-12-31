@@ -44,8 +44,18 @@ internal fun ownPage(ui: UiState, v: ChannelView): BoxPage? = pagesOf(ui).firstO
 
 /** Kanaly nalezace do karty, w ustawionej kolejnosci. */
 internal fun ownChannels(ui: UiState, p: BoxPage, hidden: Set<Int> = ui.hidden): List<ChannelView> = ordered(ui.channels, ui.settings.order).let { all ->
-    if (p.tab == Tab.ROOM) channelsIn(p.room, all, hidden) else channelsFor(p.tab, all, if (p.main) ui.settings.favourites else emptyList(), hidden)
+    if (p.tab == Tab.ROOM) channelsIn(p.room, all, hidden) else channelsFor(p.tab, all, ui.settings.homeChannels, hidden)
 }
+
+/** Kanaly z ekranu glownego bez wlasnego ukladu boksow: wybrane przez uzytkownika albo przez panel. */
+private fun homeOf(ui: UiState, s: Settings): List<Int> = s.homeChannels ?: channelsFor(Tab.HOME, ordered(ui.channels, s.order), null, s.hidden).map { it.id }
+
+/** Czy kanal naprawde stoi na ekranie glownym, takze z wyboru panelu. */
+internal fun channelOnHome(ui: UiState, id: Int): Boolean = ui.settings.let { s -> if (s.boxes != null) s.onHome(BoxItem(ItemKind.CHANNEL, id)) else id in homeOf(ui, s) }
+
+/** Pierwsza zmiana zaczyna od tego, co panel sam wybral, wiec pozostale kanaly zostaja na ekranie. */
+internal fun Settings.flipChannelHome(ui: UiState, id: Int, title: String): Settings =
+    (if (boxes == null) copy(favourites = homeOf(ui, this)) else this).flipHome(BoxItem(ItemKind.CHANNEL, id), title)
 
 /** Gdzie pozycja jest teraz widoczna. */
 internal fun placesOf(ui: UiState, item: BoxItem): List<BoxPage> = pagesOf(ui).filter { p -> Boxes.has(ui.settings.layout(p) ?: boxesOf(ui, p), item) }

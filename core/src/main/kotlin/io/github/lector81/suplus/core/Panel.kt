@@ -37,9 +37,9 @@ fun sectionOf(v: ChannelView, home: Boolean): Section = when (v.kind) {
     Kind.READONLY -> if (home || v.sensorOnly) Section.SENSOR else if (isMeasure(v.func)) Section.TEMP else if (isMedia(v.func)) Section.MEDIA else if (v.func == 310 || v.func == 315 || v.meter != null) Section.METER else Section.SENSOR
 }
 
-/** Kanaly zakladki. Dom pokazuje ulubione, a bez wyboru wszystko do sterowania i kilka czujnikow. */
-fun channelsFor(tab: Tab, all: List<ChannelView>, favourites: List<Int>, hidden: Set<Int>): List<ChannelView> {
-    if (tab == Tab.HOME && favourites.isNotEmpty()) {
+/** Kanaly zakladki. Dom pokazuje [favourites], takze gdy lista jest pusta, a bez wyboru (null) wszystko do sterowania i kilka czujnikow. */
+fun channelsFor(tab: Tab, all: List<ChannelView>, favourites: List<Int>?, hidden: Set<Int>): List<ChannelView> {
+    if (tab == Tab.HOME && favourites != null) {
         val byId = all.associateBy { it.id }
         return favourites.filter { it !in hidden }.mapNotNull { byId[it] }
     }
