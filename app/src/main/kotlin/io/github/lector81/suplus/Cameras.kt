@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import io.github.lector81.suplus.core.CertificateChangedException
 import io.github.lector81.suplus.core.LocalHttps
 import io.github.lector81.suplus.core.PinStore
+import io.github.lector81.suplus.core.TlsConnector
 import io.github.lector81.suplus.core.hostOnly
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -17,15 +18,26 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
+import org.json.JSONObject
 import java.io.IOException
+import java.net.InetAddress
+import java.net.Socket
+import javax.net.SocketFactory
 
 data class Camera(val id: String, val name: String, val online: Boolean)
 
 /** Ostatni obraz z kamery i chwila, w ktorej przyszedl. */
 class Shot(val image: ImageBitmap, val at: Long)
 
-/** [changed] = konsola ma inny certyfikat niz zapamietany i czeka na decyzje uzytkownika. */
-data class CamerasState(val list: List<Camera> = emptyList(), val shots: Map<String, Shot> = emptyMap(), val error: String = "", val changed: Boolean = false)
+/** Strumienie na zywo: gniazda ze sprawdzanym certyfikatem i wiesci od odtwarzacza. */
+interface LiveSource {
+    val sockets: SocketFactory
+    fun playing(id: String, on: Boolean)
+    fun failed(id: String)
+}
+
+/** [streams] = adresy filmow na zywo dla kamer z ekranu. [changed] = konsola ma inny certyfikat niz zapamietany i czeka na decyzje uzytkownika. */
+data class CamerasState(val list: List<Camera> = emptyList(), val shots: Map<String, Shot> = emptyMap(), val streams: Map<String, String> = emptyMap(), val error: String = "", val changed: Boolean = false)
 
 fun parseCameras(json: String): List<Camera> {
     val a = JSONArray(json)
@@ -37,6 +49,16 @@ fun parseCameras(json: String): List<Camera> {
     }.sortedBy { it.name.lowercase() }
 }
 
+/**
+ * Adres strumienia podany przez konsole, np. rtsps://192.168.1.1:7441/abc?enableSrtp. Bez „enableSrtp” obraz jest szyfrowany tylko przez TLS,
+ * co wystarcza i co rozumie odtwarzacz. Laczymy sie z adresem wpisanym przez uzytkownika. null = konsola nie dala strumienia.
+ */
+fun streamUrl(json: String, quality: String, host: String): String? {
+    val u = JSONObject(json).optString(quality)
+    val m = Regex("""rtsps://[^/:?]+(?::(\d{1,5}))?/([A-Za-z0-9_./-]+)(\?.*)?""").matchEntire(u) ?: return null
+    return "rtsps://$host:${m.groupValues[1].ifEmpty { "322" }}/${m.groupValues[2]}"
+}
+
 /** "192.168.1.1" albo "192.168.1.1:11443"; null = nieprawidlowy adres. */
 fun consoleAddress(s: String): Pair<String, Int>? {
     val host = hostOnly(s).ifEmpty { return null }
@@ -46,16 +68,49 @@ fun consoleAddress(s: String): Pair<String, Int>? {
 }
 
 /**
- * Kamery z konsoli UniFi Protect: lista i pojedyncze klatki z lokalnego API, bez chmury. Pobiera tylko to, co jest na ekranie.
+ * Kamery z konsoli UniFi Protect: lista, adresy strumieni i zdjecia z lokalnego API, bez chmury. Zdjecia sa tylko tam, gdzie film nie idzie. Pobiera tylko to, co jest na ekranie.
  * Obrazy zostaja w pamieci. Metody wolac na glownym watku.
  */
-class CameraSource(private val store: SettingsStore, private val scope: CoroutineScope) {
+class CameraSource(private val store: SettingsStore, private val scope: CoroutineScope) : LiveSource {
     private val state = MutableStateFlow(CamerasState())
     val flow: StateFlow<CamerasState> get() = state
     private val pins = object : PinStore {
         override fun get(host: String) = store.get("unifi:$host")
         override fun set(host: String, pin: String) = store.set("unifi:$host", pin)
     }
+    private val videoPins = object : PinStore {              // strumienie moga miec inny certyfikat niz strona konsoli
+        override fun get(host: String) = store.get("unifi-film:$host")
+        override fun set(host: String, pin: String) = store.set("unifi-film:$host", pin)
+    }
+    private val live = HashSet<String>()                     // te kamery pokazuja film
+    private val rest = HashMap<String, Long>()               // po bledzie: kiedy sprobowac filmu znowu
+
+    override val sockets: SocketFactory = object : SocketFactory() {
+        override fun createSocket(host: String, port: Int): Socket = try {
+            TlsConnector(videoPins, port).socket(host)
+        } catch (e: CertificateChangedException) {
+            scope.launch(Dispatchers.Main) { refused() }
+            throw e
+        }
+        override fun createSocket(host: String, port: Int, from: InetAddress?, fromPort: Int): Socket = createSocket(host, port)
+        override fun createSocket(host: InetAddress, port: Int): Socket = createSocket(host.hostAddress!!, port)
+        override fun createSocket(host: InetAddress, port: Int, from: InetAddress?, fromPort: Int): Socket = createSocket(host, port)
+    }
+
+    override fun playing(id: String, on: Boolean) { if (on) live += id else live -= id }
+
+    override fun failed(id: String) {
+        live -= id
+        rest[id] = System.nanoTime() + LIVE_AGAIN
+        state.value = state.value.let { it.copy(streams = it.streams - id) }
+    }
+
+    private fun refused() {
+        job?.cancel()
+        job = null
+        state.value = CamerasState(error = "Certyfikat konsoli zmienił się.", changed = true)
+    }
+
     private var wanted: String? = null
     private var visible = false
     private var place = "" to ""
@@ -65,6 +120,7 @@ class CameraSource(private val store: SettingsStore, private val scope: Coroutin
     fun view(what: String?) {
         if (what == wanted) return
         wanted = what
+        rest.clear()
         restart()
     }
 
@@ -86,12 +142,15 @@ class CameraSource(private val store: SettingsStore, private val scope: Coroutin
     fun trust() {
         val host = consoleAddress(store.value.camHost)?.first ?: return
         store.forgetCertificate("unifi:$host")
+        store.forgetCertificate("unifi-film:$host")
         restart()
     }
 
     private fun restart() {
         job?.cancel()
         job = null
+        live.clear()
+        state.value = state.value.copy(streams = emptyMap())   // inna jakosc albo nikt nie patrzy
         val what = wanted ?: return
         val s = store.value
         if (!visible || !s.hasCameras) return
@@ -101,8 +160,9 @@ class CameraSource(private val store: SettingsStore, private val scope: Coroutin
     private suspend fun watch(what: String, address: String, key: String) {
         val (host, port) = consoleAddress(address) ?: run { state.value = CamerasState(error = "Adres konsoli jest nieprawidłowy."); return }
         val web = LocalHttps(pins, port)
-        suspend fun load(path: String): ByteArray = withContext(Dispatchers.IO) {
-            val r = web.get(host, "$API$path", mapOf("X-API-KEY" to key, "Accept" to "*/*"))
+        suspend fun load(path: String, json: String? = null): ByteArray = withContext(Dispatchers.IO) {
+            val head = mapOf("X-API-KEY" to key, "Accept" to "*/*")
+            val r = if (json == null) web.get(host, "$API$path", head) else web.post(host, "$API$path", head, json)
             when (r.code) {
                 200 -> r.body
                 401, 403 -> throw IOException("Konsola nie przyjęła klucza API.")
@@ -110,6 +170,13 @@ class CameraSource(private val store: SettingsStore, private val scope: Coroutin
                 429 -> throw IOException("Konsola prosi o rzadsze zapytania.")
                 else -> throw IOException("Konsola odpowiedziała kodem ${r.code}.")
             }
+        }
+        val quality = if (what.isEmpty()) "low" else "high"
+        /** Istniejacy strumien, a gdy go nie ma, prosba o wlaczenie. */
+        suspend fun stream(id: String): String? {
+            val path = "/cameras/$id/rtsps-stream"
+            val old = try { streamUrl(String(load(path)), quality, host) } catch (e: CertificateChangedException) { throw e } catch (e: IOException) { null }
+            return old ?: streamUrl(String(load(path, """{"qualities":["$quality"]}""")), quality, host)
         }
         var listed = 0L
         while (true) {
@@ -121,6 +188,12 @@ class CameraSource(private val store: SettingsStore, private val scope: Coroutin
                     state.value = state.value.let { old -> old.copy(list = list, shots = old.shots.filterKeys { id -> list.any { it.id == id } }, error = "", changed = false) }
                 }
                 for (c in state.value.list) if (c.online && (what.isEmpty() || c.id == what)) {
+                    if (c.id in live) continue
+                    val s = state.value.streams
+                    if (c.id !in s && s.size < MAX_LIVE && (rest[c.id]?.let { System.nanoTime() - it >= 0 } ?: true)) {
+                        val url = try { stream(c.id) } catch (e: CertificateChangedException) { throw e } catch (e: IOException) { null } catch (e: JSONException) { null }
+                        if (url != null) state.value = state.value.let { it.copy(streams = it.streams + (c.id to url)) } else rest[c.id] = System.nanoTime() + LIVE_AGAIN
+                    }
                     try {
                         val bytes = load("/cameras/${c.id}/snapshot?highQuality=${what.isNotEmpty()}")
                         val image = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() } ?: continue
@@ -152,5 +225,7 @@ class CameraSource(private val store: SettingsStore, private val scope: Coroutin
         const val API = "/proxy/protect/integration/v1"
         const val LIST_EVERY = 60_000_000_000L
         const val RETRY = 10_000L
+        const val LIVE_AGAIN = 15_000_000_000L
+        const val MAX_LIVE = 6                               // tablet ma ograniczona liczbe dekoderow; dalsze kamery pokazuja zdjecia
     }
 }

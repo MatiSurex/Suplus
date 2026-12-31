@@ -56,14 +56,14 @@ import java.time.ZoneId
 // ---------------- Kamery UniFi Protect ----------------
 
 @Composable
-internal fun CamerasPage(ui: UiState, actions: Actions, open: (String) -> Unit) {
+internal fun CamerasPage(ui: UiState, actions: Actions, live: Boolean, open: (String) -> Unit) {
     val c = ui.cameras
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (c.error.isNotEmpty()) ConsoleError(ui, actions)
         if (c.list.isEmpty() && c.error.isEmpty()) Txt("Czekam na kamery z konsoli UniFi...", T.s24, C.Mut, Modifier.padding(20.dp))
         val columns = if (c.list.size == 1) 1 else if (c.list.size <= 4) 2 else 3
         for (row in c.list.chunked(columns)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            for (x in row) CameraTile(x, c.shots[x.id], ui, Modifier.weight(1f)) { open(x.id) }
+            for (x in row) CameraTile(x, c.shots[x.id], ui, live, Modifier.weight(1f)) { open(x.id) }
             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
@@ -83,23 +83,29 @@ private fun ConsoleError(ui: UiState, actions: Actions) = Column(
 private fun age(ui: UiState, s: Shot): Long = (ui.now.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli() - s.at) / 1000
 
 @Composable
-private fun CameraTile(c: Camera, shot: Shot?, ui: UiState, modifier: Modifier, open: () -> Unit) {
+private fun CameraTile(c: Camera, shot: Shot?, ui: UiState, live: Boolean, modifier: Modifier, open: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Box(
         modifier.aspectRatio(16f / 9f).ring(shape).clip(shape).background(C.Tile).clickable(role = Role.Button, onClickLabel = "powiększ") { open() }.semantics { contentDescription = "Kamera ${c.name}" },
         contentAlignment = Alignment.Center,
-    ) { CameraImage(c, shot, ui, ContentScale.Crop) }
+    ) { CameraImage(c, shot, ui, live, ContentScale.Crop) }
 }
 
 /** Obraz z podpisem. Klatka starsza niz 20 s ma podany wiek, zeby nikt nie wzial jej za obraz na zywo. */
 @Composable
-private fun CameraImage(c: Camera, shot: Shot?, ui: UiState, scale: ContentScale) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-    if (shot != null) Image(shot.image, null, Modifier.fillMaxSize(), contentScale = scale)
+private fun CameraImage(c: Camera, shot: Shot?, ui: UiState, live: Boolean, scale: ContentScale) = Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    var film by remember { mutableStateOf(false) }
+    if (film) Unit
+    else if (shot != null) Image(shot.image, null, Modifier.fillMaxSize(), contentScale = scale)
     else Icon(ROOM_ICONS.getValue("camera").value, null, Modifier.size(48.dp), tint = C.TabOff)
+    val url = ui.cameras.streams[c.id]
+    val source = ui.live
+    if (live && !ui.asleep && c.online && url != null && source != null) LiveVideo(url, source.sockets, { film = it; source.playing(c.id, it) }) { source.failed(c.id) }
     Row(Modifier.align(Alignment.BottomStart).padding(14.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape).padding(horizontal = 14.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Txt(c.name, T.s16, lines = 1)
         val old = shot?.let { age(ui, it) } ?: 0
         if (!c.online) Txt("offline", T.s16, C.Orange, lines = 1)
+        else if (film) Txt("na żywo", T.s16, C.Green, lines = 1)
         else if (old > 20) Txt(if (old < 120) "sprzed $old s" else "sprzed ${old / 60} min", T.s16, C.Orange, lines = 1)
     }
 }
@@ -110,7 +116,7 @@ internal fun CameraBox(id: String, ui: UiState, actions: Actions, close: () -> U
     val c = ui.cameras.list.firstOrNull { it.id == id }
     Column(Modifier.width(1120.dp).keepTaps(), verticalArrangement = Arrangement.spacedBy(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f, fill = false).aspectRatio(16f / 9f).clip(RoundedCornerShape(20.dp)).background(C.Bg)) {
-            if (c != null) CameraImage(c, ui.cameras.shots[id], ui, ContentScale.Fit)
+            if (c != null) CameraImage(c, ui.cameras.shots[id], ui, true, ContentScale.Fit)
         }
         if (ui.cameras.error.isNotEmpty()) ConsoleError(ui, actions)
         Btn(close, Modifier.width(320.dp).height(56.dp), "Zamknij")
@@ -144,7 +150,7 @@ internal fun CamerasSetup(ui: UiState, actions: Actions) = Card("KAMERY UNIFI PR
         else if (ui.cameras.error.isNotEmpty()) Txt(ui.cameras.error, T.s20, C.Orange)
         Buttons(s.camHost.isNotEmpty(), save) { host = ""; key = ""; actions.change { it.copy(camHost = "", camKey = "") } }
     }
-    Txt("Na ekranie są kolejne zdjęcia, a nie płynny film, i bez dźwięku. Klucz zostaje na tym tablecie i nie trafia do kopii wyglądu.", T.s16, C.Mut)
+    Txt("Obraz jest na żywo, bez dźwięku. Panel włącza do tego w konsoli strumień RTSPS. Zanim film ruszy albo gdy się przerwie, widać zdjęcia. Klucz zostaje na tym tablecie i nie trafia do kopii wyglądu.", T.s16, C.Mut)
 }
 
 @Composable

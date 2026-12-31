@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.lector81.suplus.CamerasState
+import io.github.lector81.suplus.LiveSource
 import io.github.lector81.suplus.R
 import io.github.lector81.suplus.core.NibeReg
 import io.github.lector81.suplus.core.PumpState
@@ -145,6 +146,7 @@ data class UiState(
     val mic: StateFlow<Mic> = MutableStateFlow(Mic()),       // podglad mikrofonu; osobno, bo zmienia sie 10 razy na sekunde
     val icons: Map<Int, List<ImageBitmap>> = emptyMap(),     // wlasne ikony z SUPLA Cloud
     val cameras: CamerasState = CamerasState(),
+    val live: LiveSource? = null,                            // null = same zdjecia
     val pump: PumpState = PumpState(),
 ) {
     /** Liczniki z wybranym okresem pokazuja zuzycie zamiast stanu, a pomiary sa w kolejnosci uzytkownika. */
@@ -257,7 +259,8 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                 LaunchedEffect(ui.settings.layoutLock) { if (ui.settings.layoutLock) home.stop() }
                 BackHandler(tab != Tab.HOME) { tab = Tab.HOME }
                 // po ustawionym czasie bez dotyku wracamy na ekran glowny
-                LaunchedEffect(ui.lastTouch, tab, room, ui.settings.homeAfter, home.editing) {
+                LaunchedEffect(ui.lastTouch, tab, room, ui.settings.homeAfter, home.editing, tab == Tab.CAMERAS && ui.asleep) {
+                    if (tab == Tab.CAMERAS && !ui.asleep) return@LaunchedEffect     // ktos patrzy na obraz; do domu wracamy dopiero po przygaszeniu
                     if (!home.editing && tab != Tab.HOME && tab != Tab.PANEL && ui.settings.homeAfter > 0) {
                         delay(ui.settings.homeAfter * 60_000L)
                         tab = Tab.HOME
@@ -289,7 +292,7 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                             if (tab == Tab.PANEL) key(visit) { SettingsScreen(ui, actions, page, { picking = true }, { tab = Tab.HOME; home.later = true }, actions::shareLook, { setup = it }) { question = it } }
                             else if (tab == Tab.SCENES) ScenesPage(ui, asking, hold)
                             else if (tab == Tab.GROUPS) GroupsPage(ui, asking, hold)
-                            else if (tab == Tab.CAMERAS) CamerasPage(ui, actions) { camera = it }
+                            else if (tab == Tab.CAMERAS) CamerasPage(ui, actions, camera == null) { camera = it }
                             else if (tab == Tab.PUMP) PumpPage(ui, actions)
                             else if (boxed) BoxesPage(ui, here!!, env, home)
                             else BoxWithConstraints(Modifier.fillMaxSize()) {

@@ -27,6 +27,15 @@ class DomTest {
         assertNull(consoleAddress("192.168.1.1:abc"))
     }
 
+    @Test
+    fun adresStrumienia() {
+        val json = """{"high":"rtsps://192.168.1.1:7441/5nPr7RCmueGTKMP7?enableSrtp","low":null}"""
+        assertEquals("rtsps://10.0.0.5:7441/5nPr7RCmueGTKMP7", streamUrl(json, "high", "10.0.0.5"))
+        assertNull(streamUrl(json, "low", "10.0.0.5"))
+        assertNull(streamUrl(json, "medium", "10.0.0.5"))
+        assertNull(streamUrl("""{"low":"http://zly/abc"}""", "low", "10.0.0.5"))
+    }
+
     /** Klucz konsoli i adresy nie trafiaja do kopii wygladu. */
     @Test
     fun kopiaBezKluczy() {

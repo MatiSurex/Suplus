@@ -115,8 +115,9 @@ class SiecTest {
                     val r = c.getInputStream().bufferedReader()
                     val head = generateSequence { r.readLine()?.takeIf { it.isNotEmpty() } }.toList()
                     val path = head[0].split(' ')[1]
-                    asked += path
-                    val (code, body) = if ("X-API-KEY: dobry" !in head) 401 to ByteArray(0) else 200 to if (path.endsWith("/cameras")) list.toByteArray() else png
+                    val post = head[0].startsWith("POST")
+                    if (post) CharArray(head.first { it.startsWith("Content-Length") }.substringAfter(": ").toInt()).also { r.read(it); asked += "POST " + String(it) } else asked += path
+                    val (code, body) = if ("X-API-KEY: dobry" !in head) 401 to ByteArray(0) else 200 to when { path.endsWith("/cameras") -> list.toByteArray(); post -> """{"low":"rtsps://10.9.9.9:7441/abc?enableSrtp"}""".toByteArray(); path.endsWith("rtsps-stream") -> """{"low":null}""".toByteArray(); else -> png }
                     c.getOutputStream().apply { write("HTTP/1.1 $code X\r\nContent-Length: ${body.size}\r\n\r\n".toByteArray()); write(body); flush() }
                     c.close()
                 }
@@ -135,6 +136,14 @@ class SiecTest {
         assertEquals("", cameras.flow.value.error)
         assertEquals(32, cameras.flow.value.shots.getValue("aa").image.width)
         assertEquals(false, asked.any { "/bb/" in it })                            // wylaczonej kamery nie pytamy
+        assertEquals(mapOf("aa" to "rtsps://localhost:7441/abc"), cameras.flow.value.streams)
+        assertEquals(1, asked.count { it == "POST {\"qualities\":[\"low\"]}" })
+        cameras.playing("aa", true)                                               // film idzie: zdjecia nie sa potrzebne
+        waitFor("cisza") { val n = asked.size; repeat(30) { Thread.sleep(20); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100)) }; n == asked.size }
+        cameras.failed("aa")
+        assertEquals(emptyMap<String, String>(), cameras.flow.value.streams)
+        val before = asked.size
+        waitFor("zdjecia po awarii filmu") { asked.drop(before).any { "snapshot" in it } }
         cameras.view("aa")
         waitFor("z bliska") { asked.any { it.endsWith("/cameras/aa/snapshot?highQuality=true") } }
         cameras.view(null)

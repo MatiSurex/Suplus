@@ -30,6 +30,16 @@ interface PinStore {
  */
 class TlsConnector(private val pins: PinStore, private val port: Int = 2016, private val readTimeout: Int = 0) : Connector {
     override fun open(host: String): Connection {
+        val tls = socket(host)
+        return object : Connection {
+            override val input: InputStream = tls.inputStream
+            override val output: OutputStream = tls.outputStream
+            override fun close() = tls.close()
+        }
+    }
+
+    /** Polaczone gniazdo ze sprawdzonym certyfikatem. */
+    fun socket(host: String): SSLSocket {
         val raw = Socket()
         try {
             raw.connect(InetSocketAddress(host, port), 10_000)
@@ -46,11 +56,7 @@ class TlsConnector(private val pins: PinStore, private val port: Int = 2016, pri
             tls.startHandshake()
             verify(host, tls, chain[0] ?: throw SSLException("serwer nie podał certyfikatu"))
             tls.soTimeout = readTimeout
-            return object : Connection {
-                override val input: InputStream = tls.inputStream
-                override val output: OutputStream = tls.outputStream
-                override fun close() = tls.close()
-            }
+            return tls
         } catch (e: Exception) {
             runCatching { raw.close() }
             throw when (e) {

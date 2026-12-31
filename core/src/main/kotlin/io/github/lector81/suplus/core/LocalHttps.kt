@@ -9,17 +9,22 @@ import java.io.InputStream
 class LocalReply(val code: Int, val body: ByteArray)
 
 /**
- * GET do urzadzenia w sieci domowej, ktore ma wlasny certyfikat, np. konsoli UniFi. Klucz certyfikatu jest zapamietywany
+ * Zapytanie do urzadzenia w sieci domowej, ktore ma wlasny certyfikat, np. konsoli UniFi. Klucz certyfikatu jest zapamietywany
  * i sprawdzany przez [TlsConnector] przed wyslaniem naglowkow, wiec klucz API nie trafi do podstawionego urzadzenia.
  */
 class LocalHttps(pins: PinStore, port: Int = 443) {
     private val tls = TlsConnector(pins, port, READ_TIMEOUT)
 
-    fun get(host: String, path: String, headers: Map<String, String>): LocalReply = tls.open(host).use { c ->
+    fun get(host: String, path: String, headers: Map<String, String>): LocalReply = ask("GET", host, path, headers, null)
+    fun post(host: String, path: String, headers: Map<String, String>, json: String): LocalReply = ask("POST", host, path, headers, json.toByteArray())
+
+    private fun ask(method: String, host: String, path: String, headers: Map<String, String>, body: ByteArray?): LocalReply = tls.open(host).use { c ->
         require((headers.values + path + host).all { v -> v.all { it in ' '..'~' } }) { "niedozwolony znak" }
-        val head = StringBuilder("GET $path HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n")
+        val head = StringBuilder("$method $path HTTP/1.1\r\nHost: $host\r\nConnection: close\r\n")
         for ((k, v) in headers) head.append("$k: $v\r\n")
+        if (body != null) head.append("Content-Type: application/json\r\nContent-Length: ${body.size}\r\n")
         c.output.write(head.append("\r\n").toString().toByteArray(Charsets.ISO_8859_1))
+        if (body != null) c.output.write(body)
         c.output.flush()
         read(c.input.buffered())
     }

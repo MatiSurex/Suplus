@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
 
             PanelScreen(
                 UiState(
-                    mic = panel.mic, cameras = cameras, pump = pump, settings = settings, link = link, channels = channels, warnings = warnings, message = message, update = update,
+                    mic = panel.mic, cameras = cameras, live = panel.cameras, pump = pump, settings = settings, link = link, channels = channels, warnings = warnings, message = message, update = update,
                     connecting = connecting, setupError = setupError, now = now, lastTouch = lastTouch,
                     blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME, lastExit = panel.lastExit, battery = battery,
                     voice = voice, weather = weather, cities = cities, scenes = scenes, groups = groups, away = away, charts = charts, asleep = dimmed, speech = speech, notices = notices, popup = popup, usage = usage, icons = icons, share = share, canUndo = canUndo,
