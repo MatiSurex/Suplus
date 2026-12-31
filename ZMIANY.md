@@ -1,5 +1,9 @@
 # Co się zmieniło
 
+## 0.8.0
+- **Wywóz śmieci:** kafelek na ekranie Dom zawsze pokazuje najbliższy wywóz, a zakładka Śmieci wszystkie następne terminy.
+- **Harmonogram z pliku PDF:** wczytasz go w Integracje → Wywóz śmieci. Panel czyta tabelę na tablecie, bez internetu. Działa z harmonogramami w układzie COM-D (frakcje w wierszach, miesiące w kolumnach).
+
 ## 0.7.2
 - Poprawka: w Wygląd → Kanały przycisk „Ekran główny” jest zaznaczony przy każdym kanale, który naprawdę widać na ekranie Dom, także gdy wybrał go panel. Odznaczenie zabiera tylko ten kanał.
 - Poprawka: odznaczenie ostatniego kanału nie przywraca już wszystkich. Do wyboru przez panel wraca przycisk „Wybieraj automatycznie”.

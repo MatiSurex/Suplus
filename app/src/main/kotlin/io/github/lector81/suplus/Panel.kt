@@ -1,5 +1,7 @@
 package io.github.lector81.suplus
 
+import io.github.lector81.suplus.core.readWaste
+import io.github.lector81.suplus.core.mergeWaste
 import io.github.lector81.suplus.core.withDoors
 import io.github.lector81.suplus.core.Mic
 import io.github.lector81.suplus.core.Hearing
@@ -625,6 +627,19 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     }
     fun group(op: Op, id: Int, param: Int = 0) = client.sendGroup(op, id, param)
     fun scene(id: Int, run: Boolean) = client.sendScene(id, run)
+    /** Harmonogram z pliku PDF. Gdy nie da sie go odczytac, dotychczasowy zostaje. */
+    fun loadWaste(pdf: ByteArray) {
+        scope.launch {
+            val plan = withContext(Dispatchers.Default) {
+                try { readWaste(WasteFile.glyphs(app, pdf)) } catch (e: Exception) { Log.w("Suplus", "harmonogram", e); null } catch (e: LinkageError) { null }   // plik na haslo
+            }
+            if (plan == null) return@launch say("Nie znam układu tego pliku. Harmonogram bez zmian.")
+            val note = if (plan.skipped.isEmpty()) "" else "Nie udało się odczytać: ${plan.skipped.joinToString("; ")}. Sprawdź te terminy w pliku."
+            store.update { it.copy(waste = mergeWaste(it.waste, plan), wasteNote = note) }
+            say("Wczytano harmonogram od ${plan.from.format(WASTE_DAY)} do ${plan.to.format(WASTE_DAY)}.")
+        }
+    }
+
     fun say(text: String) { messageState.value = messageState.value.first + 1 to text }
 
     /** Ukrywa kanaly offline do powrotu polaczenia; pusty zbior = pokaz je z powrotem. */
@@ -782,3 +797,5 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         store.update { it.copy(setupDone = true) }
     }
 }
+
+private val WASTE_DAY = java.time.format.DateTimeFormatter.ofPattern("d.MM.yyyy")

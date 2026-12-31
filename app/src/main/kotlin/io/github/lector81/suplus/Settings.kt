@@ -3,6 +3,7 @@ package io.github.lector81.suplus
 import android.content.Context
 import android.util.Base64
 import androidx.core.content.edit
+import io.github.lector81.suplus.core.Waste
 import io.github.lector81.suplus.core.DoorSensors
 import io.github.lector81.suplus.core.Measure
 import io.github.lector81.suplus.core.readMeasures
@@ -37,6 +38,9 @@ data class Settings(
     val camKey: String = "",                                 // klucz jej lokalnego API
     val camHome: Boolean = true,                             // kamery takze na gorze ekranu glownego
     val pumpHost: String = "",                               // bramka NibeGW pompy ciepla
+    val waste: List<Waste> = emptyList(),                    // harmonogram wywozu smieci
+    val wasteHome: Boolean = true,                           // najblizszy wywoz na ekranie glownym
+    val wasteNote: String = "",                              // czego nie udalo sie odczytac z ostatniego pliku
 
     // kanaly
     val favourites: List<Int> = emptyList(),                 // ekran glowny w kolejnosci
@@ -184,6 +188,9 @@ class SettingsStore(context: Context) : PinStore {
             putString("camk", s.camKey)
             putBoolean("camd", s.camHome)
             putString("pumph", s.pumpHost)
+            putString("waste", WasteFile.write(s.waste))
+            putBoolean("wasted", s.wasteHome)
+            putString("wasten", s.wasteNote)
             putBoolean("setup", s.setupDone)
             putString("fav", s.favourites.joinToString(","))
             putBoolean("favown", s.homePicked)
@@ -325,6 +332,9 @@ class SettingsStore(context: Context) : PinStore {
             camKey = prefs.getString("camk", "") ?: "",
             camHome = prefs.getBoolean("camd", d.camHome),
             pumpHost = prefs.getString("pumph", "") ?: "",
+            waste = WasteFile.read(prefs.getString("waste", "") ?: ""),
+            wasteHome = prefs.getBoolean("wasted", true),
+            wasteNote = prefs.getString("wasten", "") ?: "",
             setupDone = prefs.getBoolean("setup", false),
             favourites = ids("fav"),
             homePicked = prefs.getBoolean("favown", false),

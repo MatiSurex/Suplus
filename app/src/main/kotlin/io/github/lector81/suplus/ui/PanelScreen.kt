@@ -199,6 +199,7 @@ interface Actions {
     fun watchMic(on: Boolean)                                // podglad mikrofonu jest na ekranie
     fun cameras(what: String?)                               // co jest na ekranie: null = nic, "" = wszystkie kamery, inaczej jedna
     fun trustConsole()
+    fun pickWaste()                                          // plik z harmonogramem wywozu
     fun pump(r: NibeReg, raw: Int)
     fun history(id: Int?)                                    // licznik, ktorego historia jest teraz ogladana
 }
@@ -245,8 +246,9 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                 val groups = ui.groups.isNotEmpty()
                 val cameras = ui.settings.hasCameras
                 val pump = ui.settings.hasPump
-                val tabs = remember(ui.channels, hidden, byRoom, scenes, groups, cameras, pump) {
-                    (if (byRoom) setOf(Tab.HOME, Tab.PANEL) else visibleTabs(ui.channels, hidden)) + listOfNotNull(Tab.SCENES.takeIf { scenes }, Tab.GROUPS.takeIf { groups }, Tab.CAMERAS.takeIf { cameras }, Tab.PUMP.takeIf { pump })
+                val waste = ui.settings.waste.isNotEmpty()
+                val tabs = remember(ui.channels, hidden, byRoom, scenes, groups, cameras, pump, waste) {
+                    (if (byRoom) setOf(Tab.HOME, Tab.PANEL) else visibleTabs(ui.channels, hidden)) + listOfNotNull(Tab.SCENES.takeIf { scenes }, Tab.GROUPS.takeIf { groups }, Tab.CAMERAS.takeIf { cameras }, Tab.PUMP.takeIf { pump }, Tab.WASTE.takeIf { waste })
                 }
                 val rooms = remember(ui.channels, hidden, byRoom) { if (byRoom) roomsOf(ui.channels, hidden) else emptyList() }
                 if (tab !in tabs && (tab != Tab.ROOM || rooms.none { it.id == room })) tab = Tab.HOME
@@ -294,7 +296,17 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                             else if (tab == Tab.GROUPS) GroupsPage(ui, asking, hold)
                             else if (tab == Tab.CAMERAS) CamerasPage(ui, actions, camera == null) { camera = it }
                             else if (tab == Tab.PUMP) PumpPage(ui, actions)
-                            else if (boxed) BoxesPage(ui, here!!, env, home, if (tab == Tab.HOME && ui.settings.showsCamerasHome && ui.cameras.list.isNotEmpty() && !home.editing) ({ CamerasStrip(ui, camera == null, { tab = Tab.CAMERAS }) { camera = it } }) else null)
+                            else if (tab == Tab.WASTE) WastePage(ui)
+                            else if (boxed) {
+                                val film = ui.settings.showsCamerasHome && ui.cameras.list.isNotEmpty()
+                                val bins = waste && ui.settings.wasteHome
+                                BoxesPage(ui, here!!, env, home, if (tab == Tab.HOME && (film || bins) && !home.editing) ({
+                                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        if (film) CamerasStrip(ui, camera == null, { tab = Tab.CAMERAS }) { camera = it }
+                                        if (bins) WasteTile(ui) { tab = Tab.WASTE }
+                                    }
+                                }) else null)
+                            }
                             else BoxWithConstraints(Modifier.fillMaxSize()) {
                                 val width = maxWidth.value.toInt()
                                 val list = remember(ui.channels, ui.settings.homeChannels, hidden, ui.settings.order) {

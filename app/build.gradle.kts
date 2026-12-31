@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val wersja = "0.7.2"                                          // nowy numer + sekcja w ZMIANY.md = nowe wydanie, automatycznie
+val wersja = "0.8.0"                                          // nowy numer + sekcja w ZMIANY.md = nowe wydanie, automatycznie
 
 fun numer(v: String) = v.split('.').map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
 
@@ -106,6 +106,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("androidx.media3:media3-exoplayer:1.8.1")         // kamery na zywo
     implementation("androidx.media3:media3-exoplayer-rtsp:1.8.1")
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0") { exclude(group = "org.bouncycastle") }   // harmonogram smieci z PDF; bez obslugi zaszyfrowanych plikow
 
     testImplementation(platform("androidx.compose:compose-bom:2025.05.01"))
     testImplementation("androidx.compose.ui:ui-test-junit4")

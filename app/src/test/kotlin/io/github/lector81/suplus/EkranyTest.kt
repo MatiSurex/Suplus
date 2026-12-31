@@ -1,5 +1,6 @@
 package io.github.lector81.suplus
 
+import io.github.lector81.suplus.core.Waste
 import io.github.lector81.suplus.core.Series
 import io.github.lector81.suplus.core.chartEdges
 import io.github.lector81.suplus.core.Measure
@@ -189,6 +190,7 @@ class EkranyTest {
         override fun scene(id: Int, run: Boolean) { sent += "scena $id $run" }
         override fun history(id: Int?) = Unit
         override fun cameras(what: String?) { filmed = what }
+        override fun pickWaste() { sent += "harmonogram" }
         override fun trustConsole() { sent += "konsola" }
         override fun pump(r: io.github.lector81.suplus.core.NibeReg, raw: Int) { sent += "pompa $r $raw" }
         override fun chart(what: Pair<io.github.lector81.suplus.core.CounterRef, ChartKey>?) { viewed = what?.second }
@@ -2012,6 +2014,47 @@ class EkranyTest {
         rule.waitForIdle()
         assertEquals(null, filmed)
         rule.onNodeWithText("KAMERY").assertDoesNotExist()
+    }
+
+    private val withWaste = LocalDate.of(2026, 12, 21).let { d ->
+        fun w(name: String, note: String, vararg days: Long) = Waste(name, note, days.map(d::plusDays))
+        state.copy(settings = state.settings.copy(waste = listOf(
+            w("zmieszane", "1x w tyg.", 3, 10, 17, 24), w("biodegrad.", "1x w tyg.", 3, 10, 17), w("szkło", "1 raz w m-cu", 9), w("metale i tworzywa. szt", "co drugi tydz.", 3, 17),
+            w("zbiórki", "wielkogabaryty", 20), w("papier", "zabudowa wielorodzinna", 1).copy(on = false), w("papier", "zabudowa jednorodzinna", 11),
+        )))
+    }
+
+    @Test
+    fun wywozSmieci() {
+        show(withWaste)
+        rule.onNodeWithText("NAJBLIŻSZY WYWÓZ").assertIsDisplayed()
+        rule.onNodeWithText("za 3 dni").assertIsDisplayed()
+        rule.onNodeWithText("Metale i tworzywa").assertIsDisplayed()
+        shot("panel-dom-smieci")
+        rule.onNodeWithText("NAJBLIŻSZY WYWÓZ").performClick()
+        rule.onNodeWithText("NASTĘPNE").assertIsDisplayed()
+        shot("ekran-smieci")
+    }
+
+    @Test
+    fun wywozSmieciUstawienia() {
+        var ui by mutableStateOf(withWaste)
+        val live = object : Actions by actions { override fun change(f: (Settings) -> Settings) { ui = ui.copy(settings = f(ui.settings)) } }
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.WASTE) }
+        shot("panel-smieci")
+        rule.onNodeWithText("Wczytaj nowy harmonogram PDF").performClick()
+        assertEquals(listOf("harmonogram"), sent)
+        rule.onNodeWithContentDescription("Szkło").performScrollTo().performClick()
+        assertEquals(false, ui.settings.waste[2].on)
+        rule.onNodeWithText("Usuń harmonogram").performScrollTo().performClick()
+        assertEquals(emptyList<Waste>(), ui.settings.waste)
+        rule.onNodeWithText("Śmieci").assertDoesNotExist()
+    }
+
+    @Test
+    fun harmonogramSieSkonczyl() {
+        show(withWaste.copy(now = withWaste.now.plusDays(60)))
+        rule.onNodeWithText("Harmonogram się skończył", substring = true).assertIsDisplayed()
     }
 
     @Test

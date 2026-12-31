@@ -46,6 +46,10 @@ na jednym, dużym ekranie: na ścianie, na biurku albo na starym tablecie z szuf
 <tr><td><img src="docs/ekran-czujniki-kafelki.png" alt="Czujniki i liczniki"></td><td><img src="docs/okno-licznika.png" alt="Gniazdko z licznikiem"></td></tr>
 </table>
 
+### Wywóz śmieci
+
+Integracje → Wywóz śmieci → **Wczytaj harmonogram PDF**. Panel rozpoznaje tabelę z kolumną „Frakcja” i miesiącami, taką jak w harmonogramach COM-D. Najbliższy wywóz widać na ekranie Dom i w zakładce Śmieci. Plik nie opuszcza tabletu.
+
 ### Kamery UniFi Protect i pompa ciepła NIBE
 
 Oba dodatki działają w sieci domowej, bez chmury i bez Home Assistant. Włączysz je w **Integracje**, a na pasku pojawią się nowe zakładki.
@@ -230,5 +234,5 @@ Wpłata jest dobrowolna i niczego nie odblokowuje. Pomaga też zgłoszenie błę
 
 ## Licencja
 
-GPL-2.0 (plik [LICENSE](LICENSE)), jak biblioteki SUPLA. Czcionka Montserrat: OFL. Ikony Font Awesome Free: CC BY 4.0. Hasło „OK Supla”: sherpa-onnx i model gigaspeech KWS, Apache-2.0 (`licencje/`).
+GPL-2.0 (plik [LICENSE](LICENSE)), jak biblioteki SUPLA. Czcionka Montserrat: OFL. Ikony Font Awesome Free: CC BY 4.0. Hasło „OK Supla”: sherpa-onnx i model gigaspeech KWS, Apache-2.0. Odczyt PDF: PdfBox-Android, Apache-2.0 (`licencje/`).
 Suplus nie jest oficjalnym produktem SUPLA; nazwa SUPLA należy do jej właściciela.

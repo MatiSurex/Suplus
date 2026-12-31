@@ -1,5 +1,9 @@
 package io.github.lector81.suplus
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
 import java.io.File
 import android.content.ActivityNotFoundException
 import android.Manifest
@@ -149,7 +153,25 @@ class MainActivity : ComponentActivity() {
         if (text == null) panel.say("Nie udało się odczytać pliku.") else panel.loadLook(text)
     }
 
+    private val pickPdf = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val pdf = withContext(Dispatchers.IO) {
+                runCatching {
+                    contentResolver.openInputStream(uri)!!.use { s ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(65536)
+                        while (true) { val n = s.read(buf); if (n < 0) break; out.write(buf, 0, n); check(out.size() <= WasteFile.MAX_SIZE) }
+                        out.toByteArray()
+                    }
+                }.getOrNull()
+            }
+            if (pdf == null) panel.say("Nie udało się odczytać pliku.") else panel.loadWaste(pdf)
+        }
+    }
+
     internal val actions = object : Actions {
+        override fun pickWaste() { runCatching { pickPdf.launch(arrayOf("application/pdf")) }.onFailure { panel.say("To urządzenie nie ma okna wyboru plików.") } }
         override fun keepLook() = panel.keepLook()
         override fun undoLook() = panel.undoLook()
         override fun saveLook(then: () -> Unit) {
