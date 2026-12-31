@@ -142,14 +142,14 @@ private class Shown(val item: BoxItem, val section: Section?, val channel: Chann
 
 /** Boksy na karcie. Na ekranie glownym dochodzi boks kamer, gdy konsola jakies pokazuje. */
 internal fun boxesOf(ui: UiState, page: BoxPage): List<HomeBox> = channelBoxes(ui, page).let { l ->
-    if (page.main) Boxes.cameras(l, if (ui.settings.showsCamerasHome) ui.cameras.list.size else 0) else l
+    if (page.main) Boxes.cameras(l, camerasForHome(ui).size) else l
 }
 
 /** Kamery widoczne na ekranie Dom; reszta jest tylko w zakladce. */
 internal fun homeCameras(ui: UiState): List<Camera> {
     val page = pagesOf(ui).firstOrNull { it.main } ?: return emptyList()
     val box = boxesOf(ui, page).firstOrNull { it.cameras != null } ?: return emptyList()
-    return ui.cameras.list.take(camerasIn(box))
+    return camerasForHome(ui).take(camerasIn(box))
 }
 
 /** Podglad kamer w boksie: czy odtwarzac, co po dotknieciu „Wszystkie” i kamery. */
@@ -315,7 +315,7 @@ private fun BoxCard(b: HomeBox, w: Int, ui: UiState, groups: List<GroupView>, pa
             Box(Modifier.weight(1f).fillMaxHeight().onGloballyPositioned { at = it }.ring(shape).clip(shape).then(hold), contentAlignment = Alignment.CenterStart) {
                 Txt(b.title, T.s16.copy(letterSpacing = T.s16.fontSize / 16), C.Mut, lines = 1)
             }
-            if (b.cameras != null && cameras != null && ui.cameras.list.size > camerasIn(b)) Btn(cameras.all, Modifier.height(36.dp), "Wszystkie (${ui.cameras.list.size})", style = T.s16)
+            if (b.cameras != null && cameras != null && ui.cameras.list.size > minOf(camerasIn(b), camerasForHome(ui).size)) Btn(cameras.all, Modifier.height(36.dp), "Wszystkie (${ui.cameras.list.size})", style = T.s16)
             val blinds = list.mapNotNull { it.channel }.filter { it.kind == Kind.SHUTTER }
             if (blinds.size > 1 && w > 500) Btn({
                 env.actions.closeAll(blinds)
@@ -359,7 +359,7 @@ private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEdit
     val view = maxHeight
     val unit = (maxWidth.value + GAP) / Boxes.COLUMNS
     val groups = groupsOf(ui)
-    val boxes = remember(ui.channels, ui.scenes, ui.groups, ui.settings, ui.hidden, ui.cameras.list.size, page) { boxesOf(ui, page) }
+    val boxes = remember(ui.channels, ui.scenes, ui.groups, ui.settings, ui.hidden, ui.cameras.list, page) { boxesOf(ui, page) }
     val own = ui.settings.layout(page) != null
     val now by rememberUpdatedState(boxes)
     val density = LocalDensity.current
@@ -526,7 +526,7 @@ internal fun EditBar(ui: UiState, page: BoxPage, actions: Actions, editor: HomeE
         Key(text = "+", label = "wyższy", on = b.h < Boxes.MAX_H) { put(b.copy(h = b.h + 1)) }
         Spacer(Modifier.width(8.dp))
         Key(Icons.Pen, label = "zmień nazwę") { editor.rename = b.id }
-        if (b.cameras == null) Key(Icons.Plus, label = "kanały w boksie") { editor.pick = b.id }
+        Key(if (b.cameras == null) Icons.Plus else Icons.UpDown, label = if (b.cameras == null) "kanały w boksie" else "kolejność kamer") { editor.pick = b.id }
     }
     Spacer(Modifier.width(8.dp))
     Btn(editor::stop, Modifier.size(140.dp, 56.dp), "Gotowe", bg = C.Acc, fg = C.OnAcc)
@@ -547,7 +547,7 @@ internal fun HomeDialogs(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeE
         val list = if (b == null) listOf(add) + (if (boxes.isNotEmpty() && !editor.editing) listOf(Entry(Icons.Resize, "Zmień układ") { editor.selected = 0; editor.editing = true }) else emptyList()) else listOfNotNull(
             Entry(Icons.Pen, "Zmień nazwę") { editor.rename = b.id },
             Entry(Icons.Resize, "Zmień wielkość i miejsce") { editor.selected = b.id; editor.editing = true },
-            Entry(Icons.Sliders, "Kanały i kolejność") { editor.pick = b.id }.takeIf { b.cameras == null },
+            Entry(Icons.Sliders, if (b.cameras == null) "Kanały i kolejność" else "Wybór i kolejność kamer") { editor.pick = b.id },
             (b.big ?: ui.settings.bigTiles).let { big -> Entry(Icons.Bulb, if (big) "Małe kafelki" else "Duże kafelki") { save(resized(ui, page, boxes, b.copy(big = !big), groups)) } }
                 .takeIf { inside.any { it.section == Section.SWITCH || it.section == Section.POWER || it.section == Section.VALVE } },
             Look(ui.settings, Section.SHUTTER, 600, page.main, box = b).window.let { w -> Entry(Icons.Blind, if (w) "Rolety jako pasek" else "Rolety jako okno") { save(resized(ui, page, boxes, b.copy(window = !w), groups)) } }
@@ -567,7 +567,9 @@ internal fun HomeDialogs(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeE
     }
     editor.pick?.let { id ->
         val b = box(id)
-        if (b == null) editor.pick = null else PickBox(ui, page, b, { save(Boxes.items(boxes, id, it)) }) { editor.pick = null }
+        if (b == null) editor.pick = null
+        else if (b.cameras != null) CamerasBox(ui, actions) { editor.pick = null }
+        else PickBox(ui, page, b, { save(Boxes.items(boxes, id, it)) }) { editor.pick = null }
     }
     editor.full?.let { id ->
         val b = box(id)
@@ -581,6 +583,36 @@ internal fun HomeDialogs(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeE
                 }
                 Btn({ editor.full = null }, Modifier.fillMaxWidth().height(52.dp), "Zamknij", style = T.s20)
             }
+        }
+    }
+}
+
+/** Ktora kamera w ktorym miejscu. Zmiany widac od razu. */
+@Composable
+private fun CamerasBox(ui: UiState, actions: Actions, close: () -> Unit) = Shade(close) {
+    Column(Modifier.padding(vertical = 20.dp).width(760.dp).background(C.Card, RoundedCornerShape(28.dp)).keepTaps().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Txt("Kamery na ekranie Dom", T.s24, modifier = Modifier.weight(1f), lines = 1)
+            Btn(close, Modifier.size(140.dp, 52.dp), "Gotowe", bg = C.Acc, fg = C.OnAcc)
+        }
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { CameraRows(ui, actions) }
+    }
+}
+
+/** Kamery z przyciskami: miejsce w kolejnosci i czy stoi na ekranie Dom. Ostatniej nie da sie zabrac, bo boks zniknalby razem z ta lista. */
+@Composable
+internal fun CameraRows(ui: UiState, actions: Actions) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val all = camerasOf(ui)
+    val home = camerasForHome(ui)
+    val seen = homeCameras(ui)
+    for ((n, c) in all.withIndex()) key(c.id) {
+        val at = home.indexOf(c)
+        fun swap(d: Int) = actions.change { it.copy(camOrder = all.map { x -> x.id }.toMutableList().apply { add(n + d, removeAt(n)) }) }
+        Item(ROOM_ICONS.getValue("camera").value, c.name, if (at < 0) "tylko w zakładce Kamery" else if (c in seen) "miejsce ${at + 1} na ekranie Dom" else "nie mieści się w boksie, powiększ go") {
+            Btn({ swap(-1) }, Modifier.size(44.dp), icon = Icons.Up, label = "wcześniej: ${c.name}", enabled = n > 0, pad = PaddingValues(0.dp))
+            Btn({ swap(1) }, Modifier.size(44.dp), icon = Icons.Down, label = "dalej: ${c.name}", enabled = n < all.size - 1, pad = PaddingValues(0.dp))
+            if (at < 0) Btn({ actions.change { it.copy(camOff = it.camOff - c.id) } }, Modifier.size(44.dp), icon = Icons.Plus, label = "pokaż na Dom: ${c.name}", fg = C.Green, pad = PaddingValues(0.dp))
+            else Btn({ actions.change { it.copy(camOff = it.camOff + c.id) } }, Modifier.size(44.dp), icon = Icons.Close, label = "zabierz z Dom: ${c.name}", fg = C.Red, enabled = home.size > 1, pad = PaddingValues(0.dp))
         }
     }
 }

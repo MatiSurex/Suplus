@@ -42,6 +42,13 @@ class DomTest {
         assertEquals("IO_UNSPECIFIED: IOException SETUP 461 [adres]", io.github.lector81.suplus.ui.why(e))
     }
 
+    @Test
+    fun kamerySaZapamietane() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        SettingsStore(app).update { it.copy(camOrder = listOf("b", "a"), camOff = setOf("a"), camDim = false, camMotion = 2, camAway = false) }
+        assertEquals(listOf(listOf("b", "a"), setOf("a"), false, 2, false), SettingsStore(app).value.let { listOf(it.camOrder, it.camOff, it.camDim, it.camMotion, it.camAway) })
+    }
+
     /** Klucz konsoli i adresy nie trafiaja do kopii wygladu. */
     @Test
     fun kopiaBezKluczy() {

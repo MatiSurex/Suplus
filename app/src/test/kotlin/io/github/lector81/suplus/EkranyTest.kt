@@ -1,5 +1,6 @@
 package io.github.lector81.suplus
 
+import androidx.compose.ui.test.assertIsNotEnabled
 import io.github.lector81.suplus.core.Paid
 import io.github.lector81.suplus.core.Bill
 import io.github.lector81.suplus.core.Waste
@@ -2227,6 +2228,22 @@ class EkranyTest {
         val at = { text: String -> rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot }
         assertEquals(at("KAMERY").top, at("TERMOSTATY").top, 2f)
         assertTrue(at("BRAMY").top > at("KAMERY").top + 100)
+        // zamiana miejsc i kamera zabrana z ekranu Dom: boks wezszy o jej miejsce
+        val left = { name: String -> rule.onNodeWithContentDescription("Kamera $name").fetchSemanticsNode().boundsInRoot.left }
+        assertTrue(left("Podjazd") < left("Ogród"))
+        rule.onNodeWithText("KAMERY").performTouchInput { longClick() }
+        rule.onNodeWithText("Wybór i kolejność kamer").performClick()
+        shot("panel-kamery-kolejnosc")
+        rule.onNodeWithContentDescription("dalej: Podjazd").performClick()
+        assertEquals(listOf("b", "a"), ui.settings.camOrder)
+        assertTrue(left("Ogród") < left("Podjazd"))
+        rule.onNodeWithContentDescription("zabierz z Dom: Podjazd").performClick()
+        rule.onNodeWithText("tylko w zakładce Kamery").assertIsDisplayed()
+        rule.onNodeWithContentDescription("zabierz z Dom: Ogród").assertIsNotEnabled()
+        rule.onNodeWithText("Gotowe").performClick()
+        rule.onNodeWithContentDescription("Kamera Podjazd").assertDoesNotExist()
+        assertEquals(listOf("b"), io.github.lector81.suplus.ui.homeCameras(ui).map { it.id })   // tylko ta powiekszy sie przy ruchu
+        rule.onNodeWithText("Wszystkie (2)").assertIsDisplayed()
         // usuniecie boksu wylacza kamery na ekranie Dom i nie rusza ukladu
         rule.onNodeWithText("KAMERY").performTouchInput { longClick() }
         rule.onNodeWithText("Kanały i kolejność").assertDoesNotExist()

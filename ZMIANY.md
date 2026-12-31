@@ -1,5 +1,9 @@
 # Co się zmieniło
 
+## 0.14.0
+- **Kolejność kamer:** przytrzymaj tytuł KAMERY na ekranie Dom i wybierz „Wybór i kolejność kamer”. Strzałkami zmienisz miejsca, a krzyżykiem zabierzesz kamerę z ekranu Dom; zostanie w zakładce Kamery. To samo jest w Integracje → Kamery UniFi.
+- Kamera zabrana z ekranu Dom nie powiększa się po wykryciu ruchu, przychodzi z niej samo powiadomienie.
+
 ## 0.13.1
 - **Kamery na żywo także przy przyciemnionym ekranie:** obraz nie zatrzymuje się już na ostatnim zdjęciu z napisem „sprzed 5 min”. Na urządzeniu na baterii wyłączysz to w Integracje → Kamery UniFi.
 

@@ -1,5 +1,6 @@
 package io.github.lector81.suplus.ui
 
+import io.github.lector81.suplus.core.sideOrdered
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.activity.compose.BackHandler
 import io.github.lector81.suplus.core.Boxes
@@ -67,12 +68,17 @@ internal fun CamerasPage(ui: UiState, actions: Actions, live: Boolean, open: (St
         if (c.error.isNotEmpty()) ConsoleError(ui, actions)
         if (c.list.isEmpty() && c.error.isEmpty()) Txt("Czekam na kamery z konsoli UniFi...", T.s24, C.Mut, Modifier.padding(20.dp))
         val columns = if (c.list.size == 1) 1 else if (c.list.size <= 4) 2 else 3
-        for (row in c.list.chunked(columns)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        for (row in camerasOf(ui).chunked(columns)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             for (x in row) CameraTile(x, c.shots[x.id], ui, live, Modifier.weight(1f)) { open(x.id) }
             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
+
+/** Kamery w kolejnosci uzytkownika. */
+internal fun camerasOf(ui: UiState): List<Camera> = sideOrdered(ui.cameras.list, ui.settings.camOrder) { it.id }
+/** Te, ktore maja byc na ekranie Dom; ile z nich widac, zalezy jeszcze od wielkosci boksu. */
+internal fun camerasForHome(ui: UiState): List<Camera> = if (ui.settings.showsCamerasHome) camerasOf(ui).filter { it.id !in ui.settings.camOff } else emptyList()
 
 /** Ile kamer pokazuje boks: po jednej na kolumne, a w wyzszym w kilku rzedach. */
 internal fun camerasIn(b: HomeBox) = b.w * maxOf(1, b.h / Boxes.CAMERA_H)
@@ -80,7 +86,7 @@ internal fun camerasIn(b: HomeBox) = b.w * maxOf(1, b.h / Boxes.CAMERA_H)
 /** Kamery w boksie na ekranie Dom, w takim ukladzie, zeby obrazy byly jak najwieksze. */
 @Composable
 internal fun CamerasGrid(ui: UiState, max: Int, slot: CameraSlot) = BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
-    val list = ui.cameras.list.take(max)
+    val list = camerasForHome(ui).take(max)
     if (list.isEmpty()) return@BoxWithConstraints
     val gap = 12f
     fun wide(columns: Int): Float {
@@ -190,6 +196,10 @@ internal fun CamerasSetup(ui: UiState, actions: Actions) = Card("KAMERY UNIFI PR
         Buttons(s.camHost.isNotEmpty(), save) { host = ""; key = ""; actions.change { it.copy(camHost = "", camKey = "") } }
     }
     Switch("Kamery na ekranie Dom", s.camHome, "Boks z kamerami, gdy konsola jest połączona. Jego szerokość zależy od liczby kamer. Przesuniesz go i powiększysz jak inne boksy.") { v -> actions.change { it.copy(camHome = v) } }
+    if (s.camHome && ui.cameras.list.isNotEmpty()) {
+        Txt("Kolejność kamer i miejsce na ekranie Dom", T.s20)
+        CameraRows(ui, actions)
+    }
     Switch("Na żywo przy przyciemnionym ekranie", s.camDim, "Wyłącz na urządzeniu, które działa na baterii. Kamery stają wtedy na ostatnim zdjęciu i ruszają po dotknięciu ekranu.") { v -> actions.change { it.copy(camDim = v) } }
     Line("Powiadamiaj o ruchu", "Kamera z ekranu Dom powiększy się na 15 sekund, a z pozostałych przyjdzie samo powiadomienie. Najwyżej jedno na minutę z każdej kamery.") {
         for ((v, name) in listOf("Nie", "Każdy ruch", "Osoby i pojazdy").withIndex()) Btn({
