@@ -114,7 +114,7 @@ class RemindersTest {
         panel.moved(a, Seen("1", "a", emptyList()))
         panel.moved(a, Seen("2", "a", listOf("person")))
         panel.moved(Camera("b", "Ogród", true), Seen("3", "b", listOf("person", "vehicle")))
-        assertEquals(listOf("Kamery: Suplus powiadomi o ruchu.", "Ogród: Wykryto: osoba, pojazd.", "Podjazd: Wykryto ruch."), shown.sorted())
+        assertEquals(listOf("Kamery: OneHome powiadomi o ruchu.", "Ogród: Wykryto: osoba, pojazd.", "Podjazd: Wykryto ruch."), shown.sorted())
         panel.show()
         assertEquals(true, shadowOf(service.get()).isStoppedBySelf)
         service.destroy()

@@ -365,7 +365,7 @@ private fun IconChoice(v: ChannelView, ui: UiState, actions: Actions) = Column(v
     val cloud = v.id in s.cloudIcons
     Txt("Ikona", T.s20)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        for ((own, name) in listOf(false to "Suplus", true to "Własna z SUPLA Cloud")) Btn(
+        for ((own, name) in listOf(false to "OneHome", true to "Własna z SUPLA Cloud")) Btn(
             { actions.change { it.copy(cloudIcons = if (own) it.cloudIcons + v.id else it.cloudIcons - v.id) } }, Modifier.weight(1f).height(52.dp), name, style = T.s16,
             bg = if (own == cloud) C.Acc else C.Btn, fg = if (own == cloud) C.OnAcc else C.Fg, enabled = !own || v.userIcon != 0 || cloud,
         )
@@ -381,7 +381,7 @@ private fun IconChoice(v: ChannelView, ui: UiState, actions: Actions) = Column(v
         repeat(9 - row.size) { Spacer(Modifier.weight(1f)) }
     }
     Txt(
-        if (cloud && v.userIcon != 0 && ui.icons[v.userIcon] == null) "Pobieram ikonę z SUPLA Cloud. Do tego czasu widać ikonę Suplus."
+        if (cloud && v.userIcon != 0 && ui.icons[v.userIcon] == null) "Pobieram ikonę z SUPLA Cloud. Do tego czasu widać ikonę OneHome."
         else if (!cloud && now != null && v.kind == Kind.LOCK) "Ta ikona pokazuje stan tylko kolorem. Domyślna, pierwsza na liście, także kształtem."
         else if (v.userIcon == 0) "Własną ikonę wgrasz w ustawieniach kanału w SUPLA Cloud. Gdy ją wgrasz, wybierzesz ją tutaj."
         else "Ikona zmienia tylko wygląd kafelka. Sterowanie zostaje bez zmian.",

@@ -1,5 +1,8 @@
 # Co się zmieniło
 
+## 0.15.0
+- **Nowa nazwa i ikona:** aplikacja nazywa się teraz OneHome. Ustawienia, terminy i klucze zostają, a aktualizacje działają jak dotąd.
+
 ## 0.14.0
 - **Kolejność kamer:** przytrzymaj tytuł KAMERY na ekranie Dom i wybierz „Wybór i kolejność kamer”. Strzałkami zmienisz miejsca, a krzyżykiem zabierzesz kamerę z ekranu Dom; zostanie w zakładce Kamery. To samo jest w Integracje → Kamery UniFi.
 - Kamera zabrana z ekranu Dom nie powiększa się po wykryciu ruchu, przychodzi z niej samo powiadomienie.

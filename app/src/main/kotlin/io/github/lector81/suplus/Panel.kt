@@ -524,7 +524,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     private var soundAt = 0L
 
     init {
-        if (crashed) say("Suplus zamknął się podczas nasłuchu „OK Supla”. Od teraz nasłuch działa osobno i nie zamknie panelu.")
+        if (crashed) say("Panel OneHome zamknął się podczas nasłuchu „OK Supla”. Od teraz nasłuch działa osobno i nie zamknie panelu.")
         app.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) { client.retryNow(); cameras.retryNow() }
         })
@@ -651,7 +651,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         scope.launch {
             val next = try {
                 val text = withContext(Dispatchers.IO) { fetchShared(to.first, to.second) }
-                when (val note = useLook(text)) { null -> ShareState.Failed("Drugie urządzenie przysłało coś, czego Suplus nie rozumie."); "" -> ShareState.Done("Wygląd jest już na tym urządzeniu. Poprzedni przywróci „Cofnij”."); else -> ShareState.Done(note) }
+                when (val note = useLook(text)) { null -> ShareState.Failed("Drugie urządzenie przysłało coś, czego OneHome nie rozumie."); "" -> ShareState.Done("Wygląd jest już na tym urządzeniu. Poprzedni przywróci „Cofnij”."); else -> ShareState.Done(note) }
             } catch (e: IOException) {
                 ShareState.Entering(error = e.message ?: "Nie udało się połączyć.")
             }

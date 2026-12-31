@@ -45,7 +45,7 @@ class MotionService : Service() {
         val panel = (application as SuplusApp).panel
         try {
             manager(this).createNotificationChannel(NotificationChannel(WATCH, "Czuwanie nad kamerami", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
-            val n = Notification.Builder(this, WATCH).setSmallIcon(R.drawable.kamera).setContentTitle("Kamery").setContentText("Suplus powiadomi o ruchu.").setContentIntent(open(this)).setOngoing(true).build()
+            val n = Notification.Builder(this, WATCH).setSmallIcon(R.drawable.kamera).setContentTitle("Kamery").setContentText("OneHome powiadomi o ruchu.").setContentIntent(open(this)).setOngoing(true).build()
             ServiceCompat.startForeground(this, 1, n, if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
         } catch (e: RuntimeException) {                      // Android nie zawsze pozwala wznowic usluge w tle
             Log.w("Suplus", "czuwanie", e)

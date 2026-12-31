@@ -528,7 +528,7 @@ private fun SetupScreen(ui: UiState, actions: Actions) {
             verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(110.dp).clip(RoundedCornerShape(28.dp)))
-            Txt("Suplus", T.s36)
+            Txt("OneHome", T.s36)
             Txt("Zaloguj panel do konta SUPLA. Przed połączeniem włącz w SUPLA Cloud rejestrację aplikacji, a potem przypisz tam panelowi identyfikator dostępu.", T.s20, C.Mut, align = TextAlign.Center)
             AccountForm(ui, actions)
             Txt("wersja ${ui.version}", T.s16, C.Mut)

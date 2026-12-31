@@ -187,7 +187,7 @@ class MainActivity : ComponentActivity() {
 
     internal val actions = object : Actions {
         private fun files(open: () -> Unit) { runCatching(open).onFailure { panel.say("To urządzenie nie ma okna wyboru plików.") } }
-        override fun saveDates() = files { pickDatesNew.launch("Suplus terminy ${java.time.LocalDate.now()}.json") }
+        override fun saveDates() = files { pickDatesNew.launch("OneHome terminy ${java.time.LocalDate.now()}.json") }
         override fun loadDates() = files { pickDatesOld.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }
         override fun allowReminders(again: Boolean) {
             if (Reminders.allowed(this@MainActivity) || panel.store.askedNotify && !again) return
@@ -203,7 +203,7 @@ class MainActivity : ComponentActivity() {
         override fun saveLook(then: () -> Unit) {
             afterSave = then
             try {
-                pickNew.launch("Suplus wygląd ${java.time.LocalDate.now()}.json")
+                pickNew.launch("OneHome wygląd ${java.time.LocalDate.now()}.json")
             } catch (e: ActivityNotFoundException) {
                 afterSave = null
                 val ok = runCatching { innerCopy.writeText(panel.lookText()) }.isSuccess
@@ -295,7 +295,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         panel.front(true)
         // autostart zapisany wczesniej bez zgody nie wlacza sie przy okazji
-        afterConsent?.let { if (canOpen()) panel.store.update { s -> it(s.copy(autostart = false)) } else panel.say("Bez tej zgody Suplus nie otworzy się sam.") }
+        afterConsent?.let { if (canOpen()) panel.store.update { s -> it(s.copy(autostart = false)) } else panel.say("Bez tej zgody OneHome nie otworzy się sam.") }
         afterConsent = null
     }
 

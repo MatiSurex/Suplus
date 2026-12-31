@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val wersja = "0.14.0"                                          // nowy numer + sekcja w ZMIANY.md = nowe wydanie, automatycznie
+val wersja = "0.15.0"                                          // nowy numer + sekcja w ZMIANY.md = nowe wydanie, automatycznie
 
 fun numer(v: String) = v.split('.').map { it.toInt() }.let { (a, b, c) -> a * 10000 + b * 100 + c }
 
@@ -51,12 +51,12 @@ android {
             applicationIdSuffix = ".test"
             versionNameSuffix = "-test"
             signingConfig = signingConfigs.getByName("debug")
-            resValue("string", "app_name", "Suplus test")
+            resValue("string", "app_name", "OneHome test")
             buildConfigField("String", "PLIK", "\"Suplus-test.apk\"")
             matchingFallbacks += "release"
         }
-        debug { resValue("string", "app_name", "Suplus debug"); applicationIdSuffix = ".debug" }
-        release { resValue("string", "app_name", "Suplus Dom") }
+        debug { resValue("string", "app_name", "OneHome debug"); applicationIdSuffix = ".debug" }
+        release { resValue("string", "app_name", "OneHome") }
     }
 
     signingConfigs.getByName("debug") {

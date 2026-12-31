@@ -2,7 +2,6 @@
 <resources>
     <color name="tlo">#0F1418</color>
     <color name="akcent">#1FA463</color>
-    <color name="ikona">#17532A</color>
     <style name="Theme.Suplus" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/tlo</item>
         <item name="android:colorBackground">@color/tlo</item>

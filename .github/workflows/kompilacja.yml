@@ -165,4 +165,4 @@ jobs:
           [ "$STALY" = tak ] || { echo "::warning::Brak sekretu APK_KLUCZ - wydanie v$V nie powstanie."; exit 0; }
           narzedzia/opis_wydania.sh "$V" > "$RUNNER_TEMP/opis.md" || { echo "::error::Brak opisu wersji $V w ZMIANY.md"; exit 1; }
           # w wydaniu jest tylko podpisana wersja; Suplus-test.apk zostaje w Actions
-          gh release create "v$V" wynik/Suplus.apk --target "$GITHUB_SHA" --title "Suplus $V" --notes-file "$RUNNER_TEMP/opis.md"
+          gh release create "v$V" wynik/Suplus.apk --target "$GITHUB_SHA" --title "OneHome $V" --notes-file "$RUNNER_TEMP/opis.md"

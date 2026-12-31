@@ -443,7 +443,7 @@ private fun ChargeCard(ui: UiState, actions: Actions) = Card("OCHRONA BATERII TA
         if (s.chargeSocket != 0) {
             ChargeRange(s.chargeLow, s.chargeHigh) { low, high -> actions.change { it.copy(chargeLow = low, chargeHigh = high) } }
             ui.battery?.let { Txt("Teraz: ${it.level}%. ${it.guard}", T.s16, C.Mut) }
-            Txt("Suplus wyłącza gniazdko najwyżej na godzinę i odnawia to, gdy jest na ekranie. Bez niego gniazdko włączy się samo.", T.s16, C.Mut)
+            Txt("OneHome wyłącza gniazdko najwyżej na godzinę i odnawia to, gdy jest na ekranie. Bez niego gniazdko włączy się samo.", T.s16, C.Mut)
             Txt("Ustaw w gniazdku włączanie po zaniku prądu i nie podłączaj do niego niczego poza ładowarką.", T.s16, C.Orange)
         }
     }
@@ -749,7 +749,7 @@ private fun NoticesPage(ui: UiState, actions: Actions, ask: (Question) -> Unit) 
                 else if (s.warnQuiet) Txt("W ciszy nocnej (Ostrzeżenia) dźwięk i głos mają tylko zalanie i awarie zaworów.", T.s16, C.Mut)
                 Switch("Słaba bateria", s.noticeBattery, "Dla wszystkich urządzeń, które podają jej poziom.") { v -> actions.change { it.copy(noticeBattery = v) } }
                 Switch("Urządzenie offline", s.noticeOffline, "Po 10 minutach, dla kanałów z włączonym „Powiadamiaj”.") { v -> actions.change { it.copy(noticeOffline = v) } }
-                Txt("Powiadomienia tworzy Suplus i tylko wtedy, gdy jest na ekranie. Nie są to powiadomienia ustawione w SUPLA Cloud.", T.s16, C.Mut)
+                Txt("Powiadomienia tworzy OneHome i tylko wtedy, gdy jest na ekranie. Nie są to powiadomienia ustawione w SUPLA Cloud.", T.s16, C.Mut)
             }
         }
         if (!setup) item {
