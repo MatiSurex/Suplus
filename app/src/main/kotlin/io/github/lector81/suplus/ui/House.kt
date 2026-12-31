@@ -126,7 +126,7 @@ private fun CameraImage(c: Camera, shot: Shot?, ui: UiState, live: Boolean, scal
     else Icon(ROOM_ICONS.getValue("camera").value, null, Modifier.size(48.dp), tint = C.TabOff)
     val url = ui.cameras.streams[c.id]
     val source = ui.live
-    if (live && !ui.asleep && c.online && url != null && source != null) LiveVideo(url, source.sockets, { film = it; source.playing(c.id, it) }) { source.failed(c.id, it) }
+    if (live && !ui.camerasRest && c.online && url != null && source != null) LiveVideo(url, source.sockets, { film = it; source.playing(c.id, it) }) { source.failed(c.id, it) }
     Row(Modifier.align(Alignment.BottomStart).padding(14.dp).background(Color.Black.copy(alpha = 0.6f), CircleShape).padding(horizontal = 14.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Txt(c.name, T.s16, modifier = Modifier.weight(1f, fill = false), lines = 1)
         val old = shot?.let { age(ui, it) } ?: 0
@@ -190,6 +190,7 @@ internal fun CamerasSetup(ui: UiState, actions: Actions) = Card("KAMERY UNIFI PR
         Buttons(s.camHost.isNotEmpty(), save) { host = ""; key = ""; actions.change { it.copy(camHost = "", camKey = "") } }
     }
     Switch("Kamery na ekranie Dom", s.camHome, "Boks z kamerami, gdy konsola jest połączona. Jego szerokość zależy od liczby kamer. Przesuniesz go i powiększysz jak inne boksy.") { v -> actions.change { it.copy(camHome = v) } }
+    Switch("Na żywo przy przyciemnionym ekranie", s.camDim, "Wyłącz na urządzeniu, które działa na baterii. Kamery stają wtedy na ostatnim zdjęciu i ruszają po dotknięciu ekranu.") { v -> actions.change { it.copy(camDim = v) } }
     Line("Powiadamiaj o ruchu", "Kamera z ekranu Dom powiększy się na 15 sekund, a z pozostałych przyjdzie samo powiadomienie. Najwyżej jedno na minutę z każdej kamery.") {
         for ((v, name) in listOf("Nie", "Każdy ruch", "Osoby i pojazdy").withIndex()) Btn({
             actions.change { it.copy(camMotion = v) }

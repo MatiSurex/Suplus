@@ -38,6 +38,7 @@ data class Settings(
     val camHost: String = "",                                // konsola UniFi Protect, takze z portem
     val camKey: String = "",                                 // klucz jej lokalnego API
     val camHome: Boolean = true,                             // kamery takze na gorze ekranu glownego
+    val camDim: Boolean = true,                              // na zywo takze przy przygaszonym ekranie
     val camMotion: Int = 1,                                  // ruch przed kamerami: 0 = nie, 1 = kazdy, 2 = tylko osoby, pojazdy itp.
     val camAway: Boolean = true,                             // takze przy zamknietym panelu
     val pumpHost: String = "",                               // bramka NibeGW pompy ciepla
@@ -202,6 +203,7 @@ class SettingsStore(context: Context) : PinStore {
             putString("camh", s.camHost)
             putString("camk", s.camKey)
             putBoolean("camd", s.camHome)
+            putBoolean("camp", s.camDim)
             putInt("camm", s.camMotion)
             putBoolean("cama", s.camAway)
             putString("pumph", s.pumpHost)
@@ -368,6 +370,7 @@ class SettingsStore(context: Context) : PinStore {
             camHost = prefs.getString("camh", "") ?: "",
             camKey = prefs.getString("camk", "") ?: "",
             camHome = prefs.getBoolean("camd", d.camHome),
+            camDim = prefs.getBoolean("camp", d.camDim),
             camMotion = prefs.getInt("camm", d.camMotion),
             camAway = prefs.getBoolean("cama", d.camAway),
             pumpHost = prefs.getString("pumph", "") ?: "",

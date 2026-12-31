@@ -2266,7 +2266,11 @@ class EkranyTest {
 
     @Test
     fun kameryPrzygaszone() {
-        show(withCameras.copy(asleep = true), Tab.CAMERAS)
+        var ui by mutableStateOf(withCameras.copy(asleep = true))
+        rule.setContent { PanelScreen(ui, actions, Tab.CAMERAS) }
+        rule.waitForIdle()
+        assertEquals("", filmed)                                                  // domyslnie takze przygaszony ekran jest na zywo
+        ui = ui.copy(settings = ui.settings.copy(camDim = false))
         rule.waitForIdle()
         assertEquals(null, filmed)
     }

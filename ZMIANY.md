@@ -1,5 +1,8 @@
 # Co się zmieniło
 
+## 0.13.1
+- **Kamery na żywo także przy przyciemnionym ekranie:** obraz nie zatrzymuje się już na ostatnim zdjęciu z napisem „sprzed 5 min”. Na urządzeniu na baterii wyłączysz to w Integracje → Kamery UniFi.
+
 ## 0.13.0
 - **Ruch przed kamerami:** kamera z ekranu Dom, która wykryje ruch, powiększa się na cały ekran na 15 sekund i przychodzi powiadomienie. Z pozostałych kamer przychodzi samo powiadomienie, najwyżej jedno na minutę z każdej.
 - W Integracje → Kamery UniFi wybierzesz każdy ruch albo tylko osoby i pojazdy, sprawdzisz, czy nasłuch działa, i zdecydujesz, czy powiadamiać także przy zamkniętym panelu.

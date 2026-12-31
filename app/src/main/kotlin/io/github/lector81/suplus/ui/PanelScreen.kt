@@ -153,6 +153,8 @@ data class UiState(
     val motion: MotionState = MotionState(),                 // ruch przed kamerami
     val pump: PumpState = PumpState(),
 ) {
+    /** Przygaszony ekran zatrzymuje obraz z kamer, gdy uzytkownik tak wybral. */
+    val camerasRest: Boolean get() = asleep && !settings.camDim
     /** Liczniki z wybranym okresem pokazuja zuzycie zamiast stanu, a pomiary sa w kolejnosci uzytkownika. */
     fun forTiles(): UiState = if (settings.periods.isEmpty() && settings.measures.isEmpty()) this else copy(channels = channels.map(::forTile))
     fun forTile(v: ChannelView): ChannelView {
@@ -268,7 +270,7 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                 val items = sideItems(tabs, rooms, ui.settings.sideOrder)
                 val env = TileEnv(ui.settings, ui.now, asking, { question = it }, { lamp = it }, { thermostat = it }, tab == Tab.HOME, ui.weather.takeIf { ui.settings.windowWeather }, hold, if (ui.settings.layoutLock) null else ({ at, id -> home.menu = at?.let { c -> home.root?.localPositionOf(c, Offset(0f, c.size.height.toFloat())) } to id })) { hold(P.SUBJECT_CHANNEL, it) }
                 val here = remember(ui.channels, ui.settings, tab, room) { pageOf(ui, tab, room) }
-                val filmed = if (ui.asleep) null else zoom?.second ?: camera ?: "".takeIf { tab == Tab.CAMERAS || tab == Tab.HOME && ui.settings.showsCamerasHome && !home.editing || tab == Tab.PANEL && setup == Page.CAMERAS }
+                val filmed = if (ui.camerasRest) null else zoom?.second ?: camera ?: "".takeIf { tab == Tab.CAMERAS || tab == Tab.HOME && ui.settings.showsCamerasHome && !home.editing || tab == Tab.PANEL && setup == Page.CAMERAS }
                 LaunchedEffect(filmed) { actions.cameras(filmed) }
                 LaunchedEffect(ui.motion.seq) {
                     val (seq, id, at) = ui.motion
