@@ -315,7 +315,7 @@ private fun DisplayPage(ui: UiState, actions: Actions) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((i, n) in listOf("Obracaj z telefonem", "Zawsze pionowo", "Zawsze poziomo").withIndex()) Option(n, s.turn == i) { actions.change { it.copy(turn = i) } }
         }
-        Txt(if (s.turn == 0) "Działa, gdy w Androidzie jest włączone automatyczne obracanie ekranu." else "Niezależnie od automatycznego obracania w Androidzie.", T.s16, C.Mut)
+        Txt("Dotyczy tylko OneHome, niezależnie od automatycznego obracania w Androidzie.", T.s16, C.Mut)
     }
     Card("PRZYGASZANIE") {
         val at = DIM.indexOfLast { it <= s.dimSec }.coerceAtLeast(0)

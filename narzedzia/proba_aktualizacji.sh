@@ -67,21 +67,22 @@ i=0; while [ $i -lt 60 ]; do case "$(wersja)" in 9.9.9*) break;; esac; i=$((i+1)
 case "$(wersja)" in 9.9.9*) echo "OK po zgodzie: $(wersja)";; *) koniec "nowa wersja sie nie zainstalowala";; esac
 # obracanie: tablet zostaje poziomo, telefon obraca sie razem z ekranem
 ekran() { adb shell dumpsys window displays | sed -n 's/.* cur=\([0-9]*\)x\([0-9]*\).*/\1 \2/p' | head -1 | tr -d '\r'; }
-polozenie() {   # $1 = obrot Androida, $2 = pion albo poziom, $3 = opis
-  adb shell settings put system user_rotation "$1"
+polozenie() {   # $1 = przechylenie (x:y:z czujnika), $2 = pion albo poziom, $3 = opis
+  adb emu sensor set acceleration "$1"
   i=0; while [ $i -lt 15 ]; do sleep 2; E=$(ekran); [ -n "$E" ] && { [ "${E% *}" -lt "${E#* }" ] && J=pion || J=poziom; [ $J = "$2" ] && { echo "OK $3: $2 ($E)"; return; }; }; i=$((i+1)); done
   koniec "$3: ekran $E, a mial byc $2"
 }
 obracanie() {
-  adb shell settings put system accelerometer_rotation 0
-  polozenie 0 poziom "tablet"
-  polozenie 1 poziom "tablet obrocony"
+  adb shell settings put system accelerometer_rotation 0     # automat Androida wylaczony: obraca sama aplikacja
+  polozenie 0:9.81:0 poziom "tablet"
+  polozenie 9.81:0:0 poziom "tablet obrocony"
   adb shell wm size 1080x2400; adb shell wm density 420; sleep 5
   widac || adb shell am start -W -n $P/io.github.lector81.suplus.MainActivity
-  polozenie 0 pion "telefon"
+  polozenie 0:9.81:0 pion "telefon"
   adb exec-out screencap -p > proba-pion.png
-  polozenie 1 poziom "telefon obrocony"
-  polozenie 0 pion "telefon z powrotem"
+  polozenie 9.81:0:0 poziom "telefon obrocony"
+  polozenie 0:9.81:0 pion "telefon z powrotem"
+  polozenie -9.81:0:0 poziom "telefon na drugi bok"
   widac || koniec "obracanie zamknelo panel"
 }
 i=0; while [ $i -lt 20 ]; do widac && { sleep 3; widac && echo "OK panel wrocil na ekran"; adb exec-out screencap -p > proba.png; obracanie; exit 0; }; i=$((i+1)); sleep 2; done

@@ -1,5 +1,8 @@
 # Co się zmieniło
 
+## 0.19.1
+- **Poprawka obracania:** przy ustawieniu „Obracaj z telefonem” OneHome sam odczytuje przechylenie telefonu. Na niektórych telefonach automatyczne obracanie Androida nie działało, mimo że było włączone.
+
 ## 0.19.0
 - **Prognoza godzinowa na 7 dni:** dotknij pogody na górze ekranu. Dla każdej godziny widać niebo, temperaturę, szansę opadów i wiatr, a dla całego dnia sumę opadów. Miejscowość wybierasz jak dotąd w Wygląd → Pogoda.
 

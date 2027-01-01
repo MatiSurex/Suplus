@@ -2475,7 +2475,8 @@ class EkranyTest {
         val app = org.robolectric.RuntimeEnvironment.getApplication()
         val info = app.packageManager.getActivityInfo(android.content.ComponentName(app, MainActivity::class.java), 0)
         assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, info.screenOrientation)
-        assertEquals(listOf(13, 12, 6, 6), listOf(orientation(true, 0), orientation(true, 1), orientation(true, 2), orientation(false, 1)))
+        assertEquals(listOf(1, 1, 6, 6, null, null, null), listOf(5, 350, 90, 270, 45, 180, -1).map(::tilt))
+        assertEquals(listOf(10, 12, 6, 6), listOf(orientation(true, 0), orientation(true, 1), orientation(true, 2), orientation(false, 1)))
         SettingsStore(app, "obrot").update { it.copy(turn = 1) }
         assertEquals(1, SettingsStore(app, "obrot").value.turn)
     }

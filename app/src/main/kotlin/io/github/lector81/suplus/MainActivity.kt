@@ -1,5 +1,12 @@
 package io.github.lector81.suplus
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import android.view.OrientationEventListener
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -115,7 +122,10 @@ class MainActivity : ComponentActivity() {
             }
             // tablety i telewizory sa zawsze poziomo; skladany telefon po rozlozeniu jest tabletem
             val phone = LocalConfiguration.current.smallestScreenWidthDp < 600 && !isTelevision(this)
-            LaunchedEffect(settings.turn, phone) { requestedOrientation = orientation(phone, settings.turn) }
+            LaunchedEffect(settings.turn, phone) {
+                requestedOrientation = orientation(phone, settings.turn)
+                if (phone && settings.turn == 0) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { followTilt() }
+            }
             LaunchedEffect(settings.fullscreen) { applyBars(settings.fullscreen) }
 
             PanelScreen(
@@ -373,6 +383,21 @@ class MainActivity : ComponentActivity() {
     private fun systemBrightness(): Float =
         runCatching { SystemSettings.System.getInt(contentResolver, SystemSettings.System.SCREEN_BRIGHTNESS) / 255f }.getOrDefault(1f).coerceIn(0f, 1f)
 
+    /** Obraca ekran wedlug czujnika. Automat Androida nie na kazdym telefonie dziala, a stale polozenia tak. */
+    private suspend fun followTilt() {
+        val angles = MutableStateFlow(OrientationEventListener.ORIENTATION_UNKNOWN)
+        val sensor = object : OrientationEventListener(this) { override fun onOrientationChanged(angle: Int) { angles.value = angle } }
+        if (!sensor.canDetectOrientation()) return
+        sensor.enable()
+        try {
+            angles.map(::tilt).distinctUntilChanged().collectLatest { t ->
+                if (t == null) return@collectLatest
+                delay(350)                                   // chwilowe przechylenie nie obraca
+                requestedOrientation = t
+            }
+        } finally { sensor.disable() }
+    }
+
     private fun applyBars(fullscreen: Boolean) {
         val c = WindowCompat.getInsetsController(window, window.decorView)
         c.isAppearanceLightStatusBars = false
@@ -384,7 +409,14 @@ class MainActivity : ComponentActivity() {
 internal fun orientation(phone: Boolean, turn: Int): Int = when {
     !phone || turn == 2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     turn == 1 -> ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
-    else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER        // szanuje blokade obracania w Androidzie
+    else -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR      // do pierwszego odczytu czujnika
+}
+
+/** Polozenie z kata w stopniach; null = telefon lezy, jest przechylony na ukos albo do gory nogami: zostaje, jak bylo. */
+internal fun tilt(angle: Int): Int? = when (angle) {
+    in 0..30, in 330..359 -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    in 60..120, in 240..300 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    else -> null
 }
 
 /** Tekst z pliku, ale nie wiecej niz [max] bajtow. */
