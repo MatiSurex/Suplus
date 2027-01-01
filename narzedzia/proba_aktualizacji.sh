@@ -65,5 +65,24 @@ echo "OK czeka na zgode, nadal: $(wersja)"
 adb shell input tap $(echo "$W" | sed 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/' | awk '{print int(($1+$3)/2), int(($2+$4)/2)}')
 i=0; while [ $i -lt 60 ]; do case "$(wersja)" in 9.9.9*) break;; esac; i=$((i+1)); sleep 2; done
 case "$(wersja)" in 9.9.9*) echo "OK po zgodzie: $(wersja)";; *) koniec "nowa wersja sie nie zainstalowala";; esac
-i=0; while [ $i -lt 20 ]; do widac && { sleep 3; widac && echo "OK panel wrocil na ekran"; adb exec-out screencap -p > proba.png; exit 0; }; i=$((i+1)); sleep 2; done
+# obracanie: tablet zostaje poziomo, telefon obraca sie razem z ekranem
+ekran() { adb shell dumpsys window displays | sed -n 's/.* cur=\([0-9]*\)x\([0-9]*\).*/\1 \2/p' | head -1 | tr -d '\r'; }
+polozenie() {   # $1 = obrot Androida, $2 = pion albo poziom, $3 = opis
+  adb shell settings put system user_rotation "$1"
+  i=0; while [ $i -lt 15 ]; do sleep 2; E=$(ekran); [ -n "$E" ] && { [ "${E% *}" -lt "${E#* }" ] && J=pion || J=poziom; [ $J = "$2" ] && { echo "OK $3: $2 ($E)"; return; }; }; i=$((i+1)); done
+  koniec "$3: ekran $E, a mial byc $2"
+}
+obracanie() {
+  adb shell settings put system accelerometer_rotation 0
+  polozenie 0 poziom "tablet"
+  polozenie 1 poziom "tablet obrocony"
+  adb shell wm size 1080x2400; adb shell wm density 420; sleep 5
+  widac || adb shell am start -W -n $P/io.github.lector81.suplus.MainActivity
+  polozenie 0 pion "telefon"
+  adb exec-out screencap -p > proba-pion.png
+  polozenie 1 poziom "telefon obrocony"
+  polozenie 0 pion "telefon z powrotem"
+  widac || koniec "obracanie zamknelo panel"
+}
+i=0; while [ $i -lt 20 ]; do widac && { sleep 3; widac && echo "OK panel wrocil na ekran"; adb exec-out screencap -p > proba.png; obracanie; exit 0; }; i=$((i+1)); sleep 2; done
 koniec "panel nie wrocil na ekran po aktualizacji"

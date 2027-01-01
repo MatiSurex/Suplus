@@ -152,6 +152,7 @@ data class UiState(
     val charts: Map<ChartKey, ChartData> = emptyMap(),   // wykresy z historii, wedlug kanalu i okresu
     val share: ShareState = ShareState.Off,
     val sync: SyncState = SyncState(),
+    val canTurn: Boolean = false,                            // telefon: uklad pionowy i poziomy
     val canUndo: Boolean = false,                            // jest wyglad, do ktorego mozna wrocic
     val mic: StateFlow<Mic> = MutableStateFlow(Mic()),       // podglad mikrofonu; osobno, bo zmienia sie 10 razy na sekunde
     val icons: Map<Int, List<ImageBitmap>> = emptyMap(),     // wlasne ikony z SUPLA Cloud

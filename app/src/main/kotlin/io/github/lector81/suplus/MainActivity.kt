@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import androidx.lifecycle.lifecycleScope
 import java.io.File
+import android.content.pm.ActivityInfo
 import android.content.ActivityNotFoundException
 import android.Manifest
 import android.content.BroadcastReceiver
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.os.bundleOf
 import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import io.github.lector81.suplus.core.VoiceCommand
@@ -111,6 +113,9 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(settings.systemBrightness, settings.brightness, settings.dimLevel, settings.keepOn, dimmed) {
                 applyScreen(settings, dimmed)
             }
+            // tablety i telewizory sa zawsze poziomo; skladany telefon po rozlozeniu jest tabletem
+            val phone = LocalConfiguration.current.smallestScreenWidthDp < 600 && !isTelevision(this)
+            LaunchedEffect(settings.turn, phone) { requestedOrientation = orientation(phone, settings.turn) }
             LaunchedEffect(settings.fullscreen) { applyBars(settings.fullscreen) }
 
             PanelScreen(
@@ -119,7 +124,7 @@ class MainActivity : ComponentActivity() {
                     connecting = connecting, setupError = setupError, now = now, lastTouch = lastTouch,
                     blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME, lastExit = panel.lastExit, battery = battery,
                     voice = voice, weather = weather, cities = cities, scenes = scenes, groups = groups, away = away, charts = charts, asleep = dimmed, speech = speech, notices = notices, popup = popup, usage = usage, icons = icons, share = share, sync = sync, canUndo = canUndo,
-                    canNotify = Reminders.allowed(this), canAutostart = canOpen(), hasCamera = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT),
+                    canTurn = phone, canNotify = Reminders.allowed(this), canAutostart = canOpen(), hasCamera = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT),
                 ),
                 actions,
             )
@@ -374,6 +379,12 @@ class MainActivity : ComponentActivity() {
         c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         if (fullscreen) c.hide(WindowInsetsCompat.Type.systemBars()) else c.show(WindowInsetsCompat.Type.systemBars())
     }
+}
+
+internal fun orientation(phone: Boolean, turn: Int): Int = when {
+    !phone || turn == 2 -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    turn == 1 -> ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT
+    else -> ActivityInfo.SCREEN_ORIENTATION_FULL_USER        // szanuje blokade obracania w Androidzie
 }
 
 /** Tekst z pliku, ale nie wiecej niz [max] bajtow. */
