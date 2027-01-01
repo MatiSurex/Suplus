@@ -129,6 +129,7 @@ data class Settings(
     val chargeHigh: Int = 80,
     val fineStep: Boolean = false,                           // termostat: przyciski zmieniaja o 0,1 zamiast 0,5 stopnia
     val fullscreen: Boolean = true,
+    val turn: Int = 0,                                       // telefon: 0 = obraca sie, 1 = pionowo, 2 = poziomo
     val autostart: Boolean = false,
     val reopen: Boolean = true,                              // otworz panel po aktualizacji
 
@@ -322,6 +323,7 @@ class SettingsStore(context: Context, file: String = "suplus") : PinStore {
             putInt("chhi", s.chargeHigh)
             putBoolean("fine", s.fineStep)
             putBoolean("full", s.fullscreen)
+            putInt("obrot", s.turn)
             putBoolean("auto", s.autostart)
             putBoolean("openupd", s.reopen)
             putBoolean("swin", s.shutterWindow)
@@ -529,6 +531,7 @@ class SettingsStore(context: Context, file: String = "suplus") : PinStore {
             chargeHigh = prefs.getInt("chhi", d.chargeHigh).coerceIn(30, 95),
             fineStep = prefs.getBoolean("fine", d.fineStep),
             fullscreen = prefs.getBoolean("full", d.fullscreen),
+            turn = prefs.getInt("obrot", d.turn),
             autostart = prefs.getBoolean("auto", d.autostart),
             reopen = prefs.getBoolean("openupd", d.reopen),
             windowWeather = prefs.getBoolean("swsky", d.windowWeather),

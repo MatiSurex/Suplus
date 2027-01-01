@@ -2460,4 +2460,23 @@ class EkranyTest {
         rule.onNodeWithText("Jeszcze nie uzgodniono").assertExists()
         shot("wspolne-telefon")
     }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-port-hdpi")
+    fun polozenieEkranu() {
+        ui = onPhone.copy(canTurn = true)
+        rule.setContent { PanelScreen(ui, live, Tab.PANEL, Page.DISPLAY) }
+        shot("telefon-polozenie")
+        rule.onNodeWithText("Zawsze pionowo").performClick()
+        assertEquals(1, ui.settings.turn)
+        ui = ui.copy(canTurn = false)
+        rule.onNodeWithText("Zawsze pionowo").assertDoesNotExist()                // tablet zostaje poziomo
+        // manifest nie moze narzucac polozenia: przez to uklad pionowy nie pokazywal sie na telefonie
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val info = app.packageManager.getActivityInfo(android.content.ComponentName(app, MainActivity::class.java), 0)
+        assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, info.screenOrientation)
+        assertEquals(listOf(13, 12, 6, 6), listOf(orientation(true, 0), orientation(true, 1), orientation(true, 2), orientation(false, 1)))
+        SettingsStore(app, "obrot").update { it.copy(turn = 1) }
+        assertEquals(1, SettingsStore(app, "obrot").value.turn)
+    }
 }

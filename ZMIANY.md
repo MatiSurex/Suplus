@@ -1,5 +1,9 @@
 # Co się zmieniło
 
+## 0.18.1
+- **Poprawka układu pionowego:** aplikacja była na stałe zablokowana w poziomie, więc układ z wersji 0.17.0 nie pokazywał się na telefonie. Teraz obraca się razem z telefonem.
+- Na telefonie w Ustawienia → Urządzenie → Ekran wybierzesz: obracaj z telefonem, zawsze pionowo albo zawsze poziomo. Tablety i telewizory zostają poziomo.
+
 ## 0.18.0
 - **Wspólne dane na kilku urządzeniach:** opłaty, przeglądy i wywóz śmieci mogą być takie same np. na telefonie i tablecie. Połączysz je w Ustawienia → Urządzenie → Wspólne dane: jedno pokazuje kod, drugie go wpisuje.
 - Zmiana na jednym urządzeniu pojawia się na drugim, gdy oba mają otwarte OneHome w tej samej sieci domowej. Zmiany zrobione osobno łączą się przy następnym spotkaniu. Dane są szyfrowane i nie przechodzą przez internet.

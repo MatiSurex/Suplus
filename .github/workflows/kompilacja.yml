@@ -130,7 +130,7 @@ jobs:
         if: always()
         with:
           name: ekran-po-aktualizacji-${{ matrix.api }}
-          path: proba.png
+          path: proba*.png
           if-no-files-found: ignore
 
   # emulatory Androida sa 64-bitowe, a telewizory i tanie tablety czesto 32-bitowe
