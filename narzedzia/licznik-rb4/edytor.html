@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edytor FIS – licznik Bosch RB4</title>
+<style>
+:root{--tlo:#f4f4f2;--karta:#fff;--tekst:#1d1f21;--cichy:#62676c;--linia:#d5d7d8;--akcent:#b3201b;--zle:#a11;--dobrze:#1c6b3a;--zmiana:#ffdf9e}
+@media(prefers-color-scheme:dark){:root{--tlo:#151618;--karta:#1f2124;--tekst:#e8e8e6;--cichy:#a0a5aa;--linia:#3a3e42;--akcent:#ff6a5e;--zle:#ff8d85;--dobrze:#7fd6a0;--zmiana:#6b4a00}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--tlo);color:var(--tekst);font:16px/1.5 system-ui,sans-serif}
+main{max-width:880px;margin:auto;padding:24px 16px 64px}
+h1{font-size:1.5rem;margin:0 0 4px}h2{font-size:1.1rem;margin:0 0 8px}
+section{background:var(--karta);border:1px solid var(--linia);border-radius:8px;padding:16px;margin-top:16px}
+p{margin:0 0 10px}.cichy{color:var(--cichy);font-size:.9rem}.zle{color:var(--zle)}.dobrze{color:var(--dobrze)}
+label.w{display:flex;gap:10px;align-items:center;padding:8px 0;min-height:44px;border-top:1px solid var(--linia)}
+label.w span{flex:1;min-width:0;overflow-wrap:anywhere}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--akcent);flex:none}
+input[type=text],select{font:inherit;padding:8px;border:1px solid var(--linia);border-radius:6px;background:var(--tlo);color:var(--tekst);max-width:100%}
+input[type=file]{width:100%;min-width:0;font:inherit}.rzad label{min-width:0;max-width:100%}
+button{font:inherit;padding:8px 14px;border:1px solid var(--linia);border-radius:6px;background:var(--karta);color:var(--tekst);cursor:pointer}
+button.g{background:var(--akcent);border-color:var(--akcent);color:#fff}
+@media(prefers-color-scheme:dark){button.g{color:#1a0a08}}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--akcent);outline-offset:2px}
+.rzad{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+pre,code{font-family:ui-monospace,Consolas,monospace}
+pre{overflow-x:auto;font-size:13px;margin:8px 0 0}
+pre b{background:var(--zmiana);font-weight:inherit}pre i{color:var(--cichy);font-style:normal;opacity:.6}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Edytor FIS – licznik Bosch RB4</h1>
+<p class="cichy">Audi A4 B6, EEPROM 24C08 (1024 bajty). Plik zostaje na tym komputerze, strona niczego nie wysyła.</p>
+
+<section>
+<h2>1. Wsad licznika</h2>
+<input type="file" id="plik" aria-label="Wsad licznika">
+<div id="info" role="status"></div>
+</section>
+
+<div id="reszta" hidden>
+<section>
+<h2>2. Komunikaty FIS z kodowania licznika</h2>
+<p>Wpisz kodowanie z VCDS (moduł 17 – Zestaw wskaźników), 5 cyfr. Edytor sprawdzi, czy jest we wsadzie. Bez zgodności przełączniki są niedostępne.</p>
+<p class="cichy">Znaczenie przełączników pochodzi z tabel na forach (1, 2, 4, 16), nie z dokumentacji Audi. Strony komputera pokładowego (spalanie, zasięg) są w programie procesora i ten plik ich nie zawiera.</p>
+<div class="rzad"><input type="text" id="kod" inputmode="numeric" maxlength="5" size="7" aria-label="Kodowanie z VCDS"><button id="szukaj">Sprawdź</button>
+<select id="miejsce" aria-label="Miejsce kodowania we wsadzie" hidden></select></div>
+<div id="kodInfo" role="status"></div>
+<div id="kodFunkcje"></div>
+</section>
+
+<section>
+<h2>3. Własne funkcje</h2>
+<p class="cichy">Funkcje znalezione przez porównanie dwóch odczytów. Działają tylko dla tej samej wersji licznika.</p>
+<div id="funkcje"></div>
+<div class="rzad" style="margin-top:10px"><button id="eksport">Zapisz listę funkcji</button>
+<label>Wczytaj listę: <input type="file" id="import" accept=".json"></label></div>
+<div id="funInfo" role="status"></div>
+</section>
+
+<section>
+<h2>4. Znajdź nową funkcję</h2>
+<p>Odczytaj EEPROM, zmień w VCDS <strong>jedną</strong> rzecz, odczytaj ponownie. Punktem wyjścia jest plik z kroku 1, tutaj wczytaj odczyt po zmianie.</p>
+<input type="file" id="drugi" aria-label="Odczyt po zmianie">
+<div id="roznice" role="status"></div>
+<div class="rzad" id="nowa" hidden style="margin-top:10px"><input type="text" id="nazwa" placeholder="Nazwa funkcji" maxlength="60" aria-label="Nazwa funkcji"><button id="dodaj">Dodaj funkcję z zaznaczonych</button></div>
+</section>
+
+<section>
+<h2>5. Zapis</h2>
+<div id="zmiany"></div>
+<p class="zle">Nie wiadomo, czy licznik sprawdza sumę kontrolną zmienianego obszaru. Edytor jej nie przelicza. Zachowaj oryginał i miej możliwość ponownego zaprogramowania układu.</p>
+<button class="g" id="zapisz" disabled>Zapisz zmieniony wsad</button>
+<button id="cofnij" disabled>Cofnij wszystko</button>
+</section>
+
+<section>
+<h2>Podgląd</h2>
+<p class="cichy">Zmiany są podświetlone. Wyszarzone obszary (immobilizer, VIN, dane zaszyfrowane) są zablokowane.</p>
+<pre id="hex" tabindex="0"></pre>
+</section>
+</div>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), h=(n,w=2)=>n.toString(16).toUpperCase().padStart(w,"0");
+const ROZMIAR=1024, PODPOWIEDZ=0x173;
+// Trzy kopie bloku immobilizera, poczatek z danymi zaszyfrowanymi i VIN. Koniec zakresu wylaczny.
+const CHRONIONE=[[0,0x60],[0xFB,0x140],[0x147,0x16A],[0x200,0x240]];
+const chroniony=a=>CHRONIONE.some(([p,k])=>a>=p&&a<k);
+const OPCJE=[[1,"Zużycie klocków hamulcowych"],[2,"Ostrzeżenie o pasach"],[4,"Poziom płynu do spryskiwaczy"],[16,"Nawigacja"]];
+let org=null, buf=null, nazwaPliku="", ident="", funkcje=[], kodAdr=null, roznice=[];
+
+const tekst=(b,p,k)=>Array.from(b.slice(p,k),c=>c>=32&&c<127?String.fromCharCode(c):" ").join("").trim();
+const u16=(b,m)=>m.le?b[m.a]|b[m.a+1]<<8:b[m.a]<<8|b[m.a+1];
+function identyfikuj(b){
+  if(b.length!==ROZMIAR) throw Error(`Plik ma ${b.length} bajtów, a powinien mieć ${ROZMIAR}. To nie jest odczyt 24C08.`);
+  const czesc=tekst(b,0x351,0x35A), typ=tekst(b,0x374,0x377);
+  if(typ!=="RB4"||!/^E0920\d{3}/.test(czesc)) throw Error("Nie rozpoznaję licznika RB4 (brak oznaczeń pod 0x351 i 0x374).");
+  return "8"+czesc+" "+typ+" "+tekst(b,0x380,0x384);
+}
+function znajdzKod(b,v){
+  const w=[];
+  for(let a=0;a<ROZMIAR-1;a++){
+    if(chroniony(a)||chroniony(a+1)) continue;
+    for(const le of [true,false]) if(u16(b,{a,le})===v&&(le||b[a]!==b[a+1])) w.push({a,le});
+  }
+  return w.sort((x,y)=>(y.a===PODPOWIEDZ&&y.le)-(x.a===PODPOWIEDZ&&x.le));
+}
+// Funkcja zmienia tylko te bity, ktore roznily sie miedzy odczytami.
+const stan=f=>{
+  const r=s=>f.bajty.every(x=>((buf[x.adres]^x[s])&(x.wyl^x.wl))===0);
+  return r("wl")?"wl":r("wyl")?"wyl":"inny";
+};
+const ustaw=(f,s)=>f.bajty.forEach(x=>{const m=x.wyl^x.wl; buf[x.adres]=buf[x.adres]&~m|x[s]&m;});
+function sprawdzFunkcje(l){
+  const bajt=n=>Number.isInteger(n)&&n>=0&&n<256;
+  if(!Array.isArray(l)||!l.every(f=>f&&typeof f.nazwa==="string"&&typeof f.licznik==="string"&&Array.isArray(f.bajty)&&f.bajty.length&&
+    f.bajty.every(x=>x&&Number.isInteger(x.adres)&&x.adres>=0&&x.adres<ROZMIAR&&!chroniony(x.adres)&&bajt(x.wyl)&&bajt(x.wl)&&x.wyl!==x.wl)))
+    throw Error("Lista funkcji jest uszkodzona albo zmienia zablokowany obszar.");
+  return l;
+}
+function info(el,t,k=""){el.replaceChildren(); const p=document.createElement("p");p.className=k;p.textContent=t;p.style.margin="10px 0 0";el.append(p);}
+function wiersz(t,zazn,zmiana,wylaczony){
+  const l=document.createElement("label"),i=document.createElement("input"),s=document.createElement("span");
+  l.className="w";i.type="checkbox";i.checked=zazn;i.disabled=!!wylaczony;s.textContent=t;
+  if(zmiana)i.onchange=()=>zmiana(i.checked); l.append(i,s); return l;
+}
+const czytaj=async p=>new Uint8Array(await p.arrayBuffer());
+function pobierz(dane,nazwa,typ){
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([dane],{type:typ}));a.download=nazwa;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+const listaZmian=()=>[...buf.keys()].filter(a=>buf[a]!==org[a]);
+
+function rysujKod(){
+  const el=$("kodFunkcje");el.replaceChildren();if(!kodAdr)return;
+  const v=u16(buf,kodAdr),o=Math.floor(v/1000);
+  for(const [bit,n] of OPCJE) el.append(wiersz(n,!!(o&bit),z=>{
+    const nowy=u16(buf,kodAdr)+(z?1000:-1000)*bit,[m,s]=[nowy&255,nowy>>8];
+    buf[kodAdr.a]=kodAdr.le?m:s;buf[kodAdr.a+1]=kodAdr.le?s:m;rysuj();
+  },!(o&bit)&&v+bit*1000>65535));
+  const p=document.createElement("p");p.className="cichy";
+  p.textContent=`Kodowanie po zmianach: ${String(v).padStart(5,"0")}. To samo kodowanie możesz wpisać w VCDS, bez programowania EEPROM.`;el.append(p);
+}
+function rysujFunkcje(){
+  const el=$("funkcje");el.replaceChildren();
+  if(!funkcje.length){info(el,"Lista jest pusta. Dodaj funkcję w kroku 4.");return;}
+  funkcje.forEach((f,i)=>{
+    const s=stan(f),obca=f.licznik!==ident;
+    const w=wiersz(f.nazwa+(obca?` – dla innego licznika: ${f.licznik}`:s==="inny"?" – nieznany stan we wsadzie":""),s==="wl",z=>{ustaw(f,z?"wl":"wyl");rysuj();},obca||s==="inny");
+    const u=document.createElement("button");u.textContent="Usuń";u.setAttribute("aria-label","Usuń funkcję "+f.nazwa);
+    u.onclick=e=>{e.preventDefault();funkcje.splice(i,1);zapamietaj();rysuj();};w.append(u);el.append(w);
+  });
+}
+function rysuj(){
+  rysujKod();rysujFunkcje();
+  const z=listaZmian(),el=$("zmiany");
+  info(el,z.length?"Zmienione bajty: "+z.map(a=>`0x${h(a,3)}: ${h(org[a])} → ${h(buf[a])}`).join(", "):"Brak zmian.");
+  $("zapisz").disabled=$("cofnij").disabled=!z.length;
+  let t="";
+  for(let r=0;r<ROZMIAR;r+=16){
+    t+=h(r,3)+"  ";
+    for(let a=r;a<r+16;a++){const x=h(buf[a]);t+=(buf[a]!==org[a]?`<b>${x}</b>`:chroniony(a)?`<i>${x}</i>`:x)+" ";}
+    t+="\n";
+  }
+  $("hex").innerHTML=t;
+}
+const zapamietaj=()=>{try{localStorage.setItem("rb4-funkcje",JSON.stringify(funkcje));}catch{}};
+try{funkcje=sprawdzFunkcje(JSON.parse(localStorage.getItem("rb4-funkcje")||"[]"));}catch{}
+
+function wyczyscKod(){kodAdr=null;$("miejsce").hidden=true;$("kodInfo").replaceChildren();$("kodFunkcje").replaceChildren();}
+function wyczyscPorownanie(){roznice=[];$("roznice").replaceChildren();$("nowa").hidden=true;$("drugi").value="";}
+$("plik").onchange=async e=>{
+  const p=e.target.files[0];if(!p)return;
+  try{
+    const b=await czytaj(p);ident=identyfikuj(b);org=b;buf=b.slice();nazwaPliku=p.name;
+    $("kod").value="";wyczyscKod();wyczyscPorownanie();
+    info($("info"),`Rozpoznano: ${ident}`,"dobrze");$("reszta").hidden=false;rysuj();
+  }catch(x){org=buf=null;$("reszta").hidden=true;info($("info"),x.message,"zle");}
+};
+$("szukaj").onclick=()=>{
+  const t=$("kod").value.trim();wyczyscKod();
+  if(!/^\d{5}$/.test(t)||+t>65535||+t===0){info($("kodInfo"),"Wpisz 5 cyfr kodowania, od 00001 do 65535.","zle");return;}
+  const w=znajdzKod(org,+t);
+  if(!w.length){info($("kodInfo"),"Tego kodowania nie ma we wsadzie. Sprawdź, czy odczyt VCDS i wsad są z tego samego licznika i chwili.","zle");return;}
+  // Zmiany zrobione wczesniej w kodowaniu zostaja w buforze; szukamy w oryginale, bo to on odpowiada odczytowi z VCDS.
+  const s=$("miejsce");s.replaceChildren(...w.map((m,i)=>new Option(`0x${h(m.a,3)} (${m.le?"młodszy bajt pierwszy":"starszy bajt pierwszy"})`,i)));
+  s.hidden=w.length<2;s.onchange=()=>{const m=w[s.value];if(kodAdr)for(const a of [kodAdr.a,kodAdr.a+1])buf[a]=org[a];kodAdr=m;rysuj();};
+  kodAdr=w[0];
+  const pewne=w[0].a===PODPOWIEDZ&&w[0].le;
+  info($("kodInfo"),pewne?"Kodowanie zgadza się z wartością pod 0x173.":`Znaleziono pod 0x${h(w[0].a,3)}, a nie pod spodziewanym 0x173. Może to być przypadek, potwierdź to porównaniem w kroku 4.`,pewne?"dobrze":"zle");
+  rysuj();
+};
+$("kod").onkeydown=e=>{if(e.key==="Enter")$("szukaj").click();};
+$("drugi").onchange=async e=>{
+  const p=e.target.files[0];if(!p)return;const el=$("roznice");$("nowa").hidden=true;roznice=[];
+  try{
+    const b=await czytaj(p),id=identyfikuj(b);if(id!==ident)throw Error(`To inny licznik: ${id}.`);
+    const r=[...b.keys()].filter(a=>b[a]!==org[a]),ok=r.filter(a=>!chroniony(a));
+    info(el,r.length?`Różnice: ${r.length}, w tym w zablokowanych obszarach: ${r.length-ok.length}. Zaznacz tylko bajty tej funkcji. Przebieg i liczniki serwisowe też mogły się zmienić, więc powtórz próbę i wybierz bajty, które zmieniają się za każdym razem.`:"Odczyty są identyczne.");
+    roznice=ok.map(a=>({adres:a,wyl:org[a],wl:b[a],zazn:false}));
+    for(const x of roznice)el.append(wiersz(`0x${h(x.adres,3)}: ${h(x.wyl)} → ${h(x.wl)}`,false,z=>{x.zazn=z;}));
+    $("nowa").hidden=!roznice.length;
+  }catch(x){info(el,x.message,"zle");}
+};
+$("dodaj").onclick=()=>{
+  const n=$("nazwa").value.trim(),b=roznice.filter(x=>x.zazn);
+  if(!n||!b.length){info($("funInfo"),"");alert("Podaj nazwę i zaznacz co najmniej jeden bajt.");return;}
+  funkcje.push({nazwa:n,licznik:ident,bajty:b.map(({adres,wyl,wl})=>({adres,wyl,wl}))});
+  $("nazwa").value="";zapamietaj();rysuj();info($("funInfo"),`Dodano: ${n}. Zaznaczona oznacza stan z drugiego odczytu.`,"dobrze");
+};
+$("eksport").onclick=()=>pobierz(JSON.stringify(funkcje,null,2),"rb4-funkcje.json","application/json");
+$("import").onchange=async e=>{
+  const p=e.target.files[0];if(!p)return;
+  try{const l=sprawdzFunkcje(JSON.parse(await p.text()));const jest=new Set(funkcje.map(f=>JSON.stringify(f)));
+    const n=l.filter(f=>!jest.has(JSON.stringify(f)));funkcje.push(...n);zapamietaj();rysuj();info($("funInfo"),`Wczytano funkcje: ${n.length}.`,"dobrze");
+  }catch(x){info($("funInfo"),x instanceof SyntaxError?"To nie jest plik JSON.":x.message,"zle");}
+  e.target.value="";
+};
+$("cofnij").onclick=()=>{buf=org.slice();rysuj();};
+$("zapisz").onclick=()=>{
+  if(listaZmian().some(chroniony)){alert("Zmiana w zablokowanym obszarze. Zapis przerwany.");return;}
+  pobierz(buf,nazwaPliku.replace(/\.[^.]*$/,"")+"_zmieniony.bin","application/octet-stream");
+};
+</script>
+</body>
+</html>
