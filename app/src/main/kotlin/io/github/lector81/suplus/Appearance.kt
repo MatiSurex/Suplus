@@ -89,8 +89,8 @@ object Appearance {
 sealed interface ShareState {
     data object Off : ShareState
     /** Kod do przepisania na drugim urzadzeniu. */
-    data class Sending(val code: String) : ShareState
-    data class Entering(val busy: Boolean = false, val error: String = "") : ShareState
+    data class Sending(val code: String, val pair: Boolean = false) : ShareState
+    data class Entering(val busy: Boolean = false, val error: String = "", val pair: Boolean = false) : ShareState
     data class Done(val text: String) : ShareState
     data class Failed(val text: String) : ShareState
 }
@@ -101,3 +101,6 @@ fun localAddress(context: Context): String? {
     val all = listOfNotNull(m.activeNetwork).plus(@Suppress("DEPRECATION") m.allNetworks).mapNotNull { m.getLinkProperties(it) }.flatMap { it.linkAddresses }.map { it.address }
     return all.firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
 }
+
+/** Nazwa, ktora uzytkownik nadal urzadzeniu, albo model. */
+fun deviceName(context: Context): String = runCatching { android.provider.Settings.Global.getString(context.contentResolver, "device_name") }.getOrNull()?.takeIf { it.isNotBlank() } ?: android.os.Build.MODEL ?: "Android"

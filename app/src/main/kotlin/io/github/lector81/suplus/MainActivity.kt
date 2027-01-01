@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
             val battery by panel.battery.collectAsState()
             val cities by panel.weather.cities.collectAsState()
             val share by panel.share.collectAsState()
+            val sync by panel.sync.flow.collectAsState()
             val canUndo by panel.canUndo.collectAsState()
             val usage by panel.cloud.usage.collectAsState()
             val charts by panel.cloud.charts.collectAsState()
@@ -117,7 +118,7 @@ class MainActivity : ComponentActivity() {
                     mic = panel.mic, cameras = cameras, live = panel.cameras, motion = motion, pump = pump, settings = settings, link = link, channels = channels, warnings = warnings, message = message, update = update,
                     connecting = connecting, setupError = setupError, now = now, lastTouch = lastTouch,
                     blackout = dimmed && settings.dimLevel == 0, version = BuildConfig.VERSION_NAME, lastExit = panel.lastExit, battery = battery,
-                    voice = voice, weather = weather, cities = cities, scenes = scenes, groups = groups, away = away, charts = charts, asleep = dimmed, speech = speech, notices = notices, popup = popup, usage = usage, icons = icons, share = share, canUndo = canUndo,
+                    voice = voice, weather = weather, cities = cities, scenes = scenes, groups = groups, away = away, charts = charts, asleep = dimmed, speech = speech, notices = notices, popup = popup, usage = usage, icons = icons, share = share, sync = sync, canUndo = canUndo,
                     canNotify = Reminders.allowed(this), canAutostart = canOpen(), hasCamera = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT),
                 ),
                 actions,
@@ -221,6 +222,9 @@ class MainActivity : ComponentActivity() {
         override fun shareLook(send: Boolean) = panel.shareLook(send)
         override fun shareCode(code: String) = panel.shareCode(code)
         override fun closeShare() = panel.closeShare()
+        override fun linkDevice(send: Boolean) = panel.linkDevice(send)
+        override fun syncNow() = panel.sync.now(true)
+        override fun unlink() = panel.sync.leave()
         override fun enableCamera() = askCamera.launch(Manifest.permission.CAMERA)
         override fun enableWakeWord() {
             if (hasMicrophone(this@MainActivity)) askWake.launch(Manifest.permission.RECORD_AUDIO)

@@ -34,8 +34,8 @@ internal fun ShareBox(state: ShareState, actions: Actions) = Shade(actions::clos
     Column(Modifier.width(620.dp).background(C.Card, RoundedCornerShape(28.dp)).keepTaps().padding(32.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (state) {
             is ShareState.Sending -> {
-                Txt("Wyślij wygląd", T.s24)
-                Txt("Na drugim urządzeniu otwórz Panel → Wygląd → Odbierz i wpisz ten kod:", T.s20, C.Mut)
+                Txt(if (state.pair) "Połącz urządzenia" else "Wyślij wygląd", T.s24)
+                Txt(if (state.pair) "Na drugim urządzeniu otwórz Ustawienia → Urządzenie → Wspólne dane → Wpisz kod:" else "Na drugim urządzeniu otwórz Panel → Wygląd → Odbierz i wpisz ten kod:", T.s20, C.Mut)
                 Column(Modifier.fillMaxWidth().background(C.Tile, RoundedCornerShape(18.dp)).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) { Txt(ShareCode.pretty(state.code), T.s60, C.Green, lines = 1) }
                 Txt("Kod działa raz, dopóki to okno jest otwarte.", T.s16, C.Mut)
             }
@@ -45,14 +45,14 @@ internal fun ShareBox(state: ShareState, actions: Actions) = Shade(actions::clos
                 val focus = remember { FocusRequester() }
                 LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
                 val ready = code.length == 9 && !state.busy
-                Txt("Odbierz wygląd", T.s24)
+                Txt(if (state.pair) "Połącz urządzenia" else "Odbierz wygląd", T.s24)
                 Txt("Wpisz 9 cyfr z drugiego urządzenia.", T.s20, C.Mut)
                 OutlinedTextField(
                     code, { t -> code = t.filter { it.isDigit() }.take(9) }, Modifier.fillMaxWidth().focusRequester(focus), textStyle = T.s36, singleLine = true, colors = fieldColors(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { if (ready) actions.shareCode(code) }),
                 )
                 if (state.error.isNotEmpty()) Txt(state.error, T.s16, C.Orange)
-                Btn({ actions.shareCode(code) }, Modifier.fillMaxWidth().height(60.dp), if (state.busy) "Odbieram..." else "Odbierz", style = T.s24, bg = C.Acc, fg = C.OnAcc, enabled = ready)
+                Btn({ actions.shareCode(code) }, Modifier.fillMaxWidth().height(60.dp), if (state.pair) { if (state.busy) "Łączę..." else "Połącz" } else if (state.busy) "Odbieram..." else "Odbierz", style = T.s24, bg = C.Acc, fg = C.OnAcc, enabled = ready)
             }
 
             is ShareState.Done -> { Txt("Gotowe", T.s24, C.Green); Txt(state.text, T.s20, C.Mut) }

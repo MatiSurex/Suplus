@@ -8,6 +8,7 @@ import io.github.lector81.suplus.core.Bill
 import io.github.lector81.suplus.MotionState
 import io.github.lector81.suplus.ChartData
 import io.github.lector81.suplus.ShareState
+import io.github.lector81.suplus.SyncState
 import androidx.compose.ui.geometry.Offset
 import io.github.lector81.suplus.core.unpaid
 import io.github.lector81.suplus.core.CounterRef
@@ -150,6 +151,7 @@ data class UiState(
     val usage: Map<Int, Usage> = emptyMap(),                 // zuzycie z historii SUPLA Cloud, wedlug licznika
     val charts: Map<ChartKey, ChartData> = emptyMap(),   // wykresy z historii, wedlug kanalu i okresu
     val share: ShareState = ShareState.Off,
+    val sync: SyncState = SyncState(),
     val canUndo: Boolean = false,                            // jest wyglad, do ktorego mozna wrocic
     val mic: StateFlow<Mic> = MutableStateFlow(Mic()),       // podglad mikrofonu; osobno, bo zmienia sie 10 razy na sekunde
     val icons: Map<Int, List<ImageBitmap>> = emptyMap(),     // wlasne ikony z SUPLA Cloud
@@ -206,6 +208,10 @@ interface Actions {
     fun shareLook(send: Boolean)
     fun shareCode(code: String)
     fun closeShare()
+    /** Polaczenie z drugim urzadzeniem: true = pokaz kod, false = wpisz kod. */
+    fun linkDevice(send: Boolean)
+    fun syncNow()
+    fun unlink()
     fun chart(what: Pair<CounterRef, ChartKey>?)              // wykres, ktory jest teraz na ekranie
     fun watchMic(on: Boolean)                                // podglad mikrofonu jest na ekranie
     /** Rozjasnia przygaszony ekran jak dotkniecie. */

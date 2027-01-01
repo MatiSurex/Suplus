@@ -177,7 +177,7 @@ Kod działa raz i tylko wtedy, gdy okno z nim jest otwarte. Dla kolejnego tablet
 | rodzaj bram, własne ikony, wartości i okresy na kafelkach | dźwięki, ostrzeżenia i powiadomienia |
 | wygląd rolet i wygaszacz | potwierdzenia i ustawienia głosu |
 
-- **To jednorazowa kopia, a nie stałe połączenie.** Późniejsza zmiana na jednym tablecie nie pojawi się sama na drugim, trzeba ją wysłać ponownie.
+- **To jednorazowa kopia, a nie stałe połączenie.** Późniejsza zmiana na jednym tablecie nie pojawi się sama na drugim, trzeba ją wysłać ponownie. Stale wspólne są tylko opłaty, przeglądy i wywóz śmieci, po połączeniu urządzeń w **Ustawienia → Urządzenie → Wspólne dane**.
 - **Coś poszło nie tak?** Przycisk **Cofnij** w tym samym miejscu przywraca poprzedni układ.
 - **Tablety są daleko od siebie albo w różnych sieciach?** Wybierz **Zapisz**, przenieś plik na drugie urządzenie i tam użyj **Wczytaj**.
 - Drugi tablet pokaże tylko te kanały, które ma w swoim identyfikatorze dostępu.

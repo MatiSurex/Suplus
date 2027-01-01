@@ -57,6 +57,8 @@ import io.github.lector81.suplus.core.VoiceReply
 import io.github.lector81.suplus.core.WakeUp
 import io.github.lector81.suplus.core.Charger
 import io.github.lector81.suplus.core.CloudToken
+import io.github.lector81.suplus.core.PairKeys
+import io.github.lector81.suplus.core.Seal
 import io.github.lector81.suplus.core.canWarn
 import io.github.lector81.suplus.core.cleanHost
 import io.github.lector81.suplus.core.hiddenAway
@@ -110,6 +112,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     val weather = WeatherSource(store, scope)
     private val sound = Sound()
     val cameras = CameraSource(store, scope, ::atHome, ::moved)
+    val sync = Sync(store, scope, { deviceName(app) }, { if (atHome()) localAddress(app) else null })
     private var shown = false                                // ekran panelu jest widoczny
     private var guarding = false                             // dziala usluga czuwajaca nad kamerami
     private val movedAt = HashMap<String, Long>()
@@ -526,7 +529,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     init {
         if (crashed) say("Panel OneHome zamknął się podczas nasłuchu „OK Supla”. Od teraz nasłuch działa osobno i nie zamknie panelu.")
         app.getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { client.retryNow(); cameras.retryNow() }
+            override fun onAvailable(network: Network) { client.retryNow(); cameras.retryNow(); sync.now(false) }
         })
         scope.launch { settings.map { it.voiceAnswer || it.noticeRead > 0 }.distinctUntilChanged().collect { if (it) speech.prepare() } }
         scope.launch { settings.map { Triple(it.camHost, it.camKey, it.pumpHost) }.distinctUntilChanged().collect { cameras.changed(); pump.changed() } }
@@ -547,6 +550,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         listenCameras()
         MotionService.stop()
         pump.run(true)
+        sync.run(true)
         if (ticker == null) ticker = scope.launch {
             var checked = 0L
             var saved = SystemClock.elapsedRealtime()
@@ -591,6 +595,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
             ticker?.cancel()
             ticker = null
             pump.run(false)
+            sync.run(false)
             sound.stop()
             speech.shutdown()
             if (releaseSocket()) delay(1500)                 // polecenie musi zdazyc wyjsc
@@ -644,9 +649,44 @@ class Panel(private val app: Application) : SuplaClient.Listener {
         shareState.value = if (code != null) ShareState.Sending(code) else ShareState.Failed("To urządzenie nie jest w sieci domowej. Połącz je z Wi-Fi albo kablem.")
     }
 
+    /** Laczenie urzadzen: jedno pokazuje kod, drugie go wpisuje. Potem oplaty, przeglady i smieci sa wspolne. */
+    fun linkDevice(send: Boolean) {
+        closeShare()
+        if (!send) { shareState.value = ShareState.Entering(pair = true); return }
+        val mine = localAddress(app).takeIf { atHome() }
+        val s = try {
+            val key = sync.keyToGive(Seal.key())
+            ShareServer(verb = PairKeys.VERB, text = { PairKeys().give(it, key) }) { ok -> scope.launch {
+                if (ok) sync.opened(key)
+                shareState.value = if (ok) ShareState.Done("Urządzenia są połączone. Opłaty, przeglądy i wywóz śmieci są teraz wspólne.") else ShareState.Failed("Zbyt wiele błędnych prób. Zacznij od nowa, dostaniesz inny kod.")
+            } }
+        } catch (e: IOException) { null }
+        val code = s?.let { mine?.let { a -> ShareCode.make(a, it.secret) } }
+        if (code == null) s?.close() else server = s
+        shareState.value = if (code != null) ShareState.Sending(code, pair = true) else ShareState.Failed("To urządzenie nie jest w sieci domowej. Połącz je z Wi-Fi albo kablem.")
+    }
+
+    private fun linkCode(host: String, secret: Int) {
+        shareState.value = ShareState.Entering(busy = true, pair = true)
+        scope.launch {
+            val next = try {
+                val mine = PairKeys()
+                val key = withContext(Dispatchers.IO) { mine.take(fetchShared(host, secret, verb = PairKeys.VERB, more = mine.open)) }
+                if (key == null) ShareState.Failed("Drugie urządzenie przysłało coś, czego OneHome nie rozumie. Zaktualizuj OneHome na obu.")
+                else if (sync.joined(key, host)) settings.value.let { ShareState.Done("Urządzenia są połączone. Wspólne: opłaty ${it.bills.size}, przeglądy ${it.checks.size}, wywóz śmieci: ${if (it.waste.isEmpty()) "brak" else "tak"}.") }
+                else ShareState.Done("Urządzenia są połączone, ale dane jeszcze nie przyszły. Zostaw OneHome otwarte na obu.")
+            } catch (e: IOException) {
+                ShareState.Entering(error = e.message ?: "Nie udało się połączyć.", pair = true)
+            }
+            if (shareState.value is ShareState.Entering) shareState.value = next
+        }
+    }
+
     fun shareCode(code: String) {
+        val pair = (shareState.value as? ShareState.Entering)?.pair == true
         val to = localAddress(app)?.let { ShareCode.read(code, it) }
-        if (to == null) { shareState.value = ShareState.Entering(error = "Ten kod jest nieprawidłowy albo tablet nie jest w sieci domowej."); return }
+        if (to == null) { shareState.value = ShareState.Entering(error = "Ten kod jest nieprawidłowy albo to urządzenie nie jest w sieci domowej.", pair = pair); return }
+        if (pair) return linkCode(to.first, to.second)
         shareState.value = ShareState.Entering(busy = true)
         scope.launch {
             val next = try {
@@ -751,6 +791,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     }
 
     fun erase() {
+        sync.leave()
         store.erase()
         forgetChannels()
         client.reconnect()
@@ -767,6 +808,7 @@ class Panel(private val app: Application) : SuplaClient.Listener {
     private fun billTick() {
         val now = java.time.LocalDateTime.now()
         if (!open || now.hour < Reminders.HOUR || billsDay == now.toLocalDate()) return
+        if (sync.flow.value.on && !sync.ready) return            // moze rachunek zaplacono juz na drugim urzadzeniu
         billsDay = now.toLocalDate()
         val due = Reminders.take(store, now)
         val at = System.currentTimeMillis()

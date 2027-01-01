@@ -16,6 +16,9 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import io.github.lector81.suplus.core.Bill
 import io.github.lector81.suplus.core.billReminders
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -62,6 +65,13 @@ class ReminderReceiver : BroadcastReceiver() {
         Reminders.schedule(context)
         val panel = (context.applicationContext as? SuplusApp)?.panel ?: return
         // otwarty panel przypomina sam; bez zgody na powiadomienia przypomnienie czeka na otwarcie panelu
-        if (!panel.open && Reminders.allowed(context)) Reminders.show(context, Reminders.take(panel.store, LocalDateTime.now()))
+        if (panel.open || !Reminders.allowed(context)) return
+        val show = { if (!panel.open) Reminders.show(context, Reminders.take(panel.store, LocalDateTime.now())) }
+        if (!panel.sync.flow.value.on) return show()
+        // najpierw zmiany z drugiego urzadzenia, zeby nie przypominac o rachunku, ktory tam oznaczono jako zaplacony
+        val later = goAsync()
+        CoroutineScope(Dispatchers.Main).launch {
+            try { panel.sync.once(6_000); show() } finally { later?.finish() }
+        }
     }
 }

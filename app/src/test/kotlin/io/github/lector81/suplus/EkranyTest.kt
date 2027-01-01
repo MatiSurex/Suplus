@@ -210,6 +210,9 @@ class EkranyTest {
         override fun shareLook(send: Boolean) { sent += "przekaz $send" }
         override fun shareCode(code: String) { sent += "kod $code" }
         override fun closeShare() { sent += "koniec" }
+        override fun linkDevice(send: Boolean) { sent += "polacz $send" }
+        override fun syncNow() { sent += "uzgodnij" }
+        override fun unlink() { sent += "rozlacz" }
         override fun watchMic(on: Boolean) = Unit
         override fun readNotices() { sent += "przeczytane" }
         override fun clearNotices() { sent += "wyczysc" }
@@ -2420,5 +2423,41 @@ class EkranyTest {
         rule.waitForIdle()
         rule.onNodeWithText("RACHUNEK").assertExists()
         rule.onNodeWithText("Przeglądy").assertExists()
+    }
+
+    // ---- wspolne dane ----
+    @Test
+    fun wspolneDane() {
+        ui = state
+        rule.setContent { PanelScreen(ui, actions, Tab.PANEL, Page.SYNC) }
+        rule.onNodeWithText("Pokaż kod").performClick()
+        rule.onNodeWithText("Wpisz kod").performClick()
+        assertEquals(listOf("polacz true", "polacz false"), sent)
+        shot("wspolne-start")
+        ui = ui.copy(share = ShareState.Sending("003330042", pair = true))
+        rule.onNodeWithText("Połącz urządzenia").assertExists()
+        shot("wspolne-kod")
+        ui = ui.copy(share = ShareState.Entering(pair = true))
+        rule.onNodeWithText("Połącz").assertExists()
+        val at = ui.now.minusMinutes(1).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        ui = ui.copy(share = ShareState.Off, sync = SyncState(on = true, peers = listOf(Peer("a", "Tablet w salonie", "192.168.1.20", at), Peer("b", "Telefon", "192.168.1.21", at - 86_400_000))))
+        rule.onNodeWithText("Ostatnio uzgodniono dziś o 18:41").assertExists()
+        rule.onNodeWithText("Ostatnio uzgodniono 20 grudnia o 18:41").assertExists()
+        shot("wspolne-lista")
+        sent.clear()
+        rule.onNodeWithText("Uzgodnij").performClick()
+        rule.onNodeWithText("Rozłącz").performScrollTo().performClick()
+        assertEquals(listOf("uzgodnij"), sent)                                   // rozlaczenie pyta
+        rule.onAllNodesWithText("Rozłącz")[1].performClick()
+        assertEquals(listOf("uzgodnij", "rozlacz"), sent)
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-port-hdpi")
+    fun wspolneDanePionowo() {
+        ui = onPhone.copy(sync = SyncState(on = true, peers = listOf(Peer("a", "Tablet w salonie", "192.168.1.20", 0))))
+        rule.setContent { PanelScreen(ui, actions, Tab.PANEL, Page.SYNC) }
+        rule.onNodeWithText("Jeszcze nie uzgodniono").assertExists()
+        shot("wspolne-telefon")
     }
 }

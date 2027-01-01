@@ -94,14 +94,14 @@ import java.time.ZoneId
 
 enum class Page(val title: String) {
     LAYOUT("Boksy i kafelki"), CHANNELS("Kanały"), WEATHER("Pogoda"), CONFIRM("Potwierdzenia"), VOICE("Głos"), NOTICES("Powiadomienia"), WARNING("Ostrzeżenia"),
-    DISPLAY("Ekran"), SOUND("Dźwięk"), BATTERY("Bateria"), STATUS("Stan i aktualizacja"), ACCOUNT("Konto SUPLA"),
+    DISPLAY("Ekran"), SOUND("Dźwięk"), BATTERY("Bateria"), SYNC("Wspólne dane"), STATUS("Stan i aktualizacja"), ACCOUNT("Konto SUPLA"),
     CAMERAS("Kamery UniFi"), PUMP("Pompa NIBE"), WASTE("Wywóz śmieci"), BILLS("Opłaty"), CHECKS("Przeglądy")
 }
 
 /** Glowne dzialy ustawien; w kazdym kilka stron. */
 enum class PageGroup(val title: String, val pages: List<Page>) {
     LOOK("Wygląd", listOf(Page.LAYOUT, Page.CHANNELS, Page.WEATHER)), CONTROL("Sterowanie", listOf(Page.CONFIRM, Page.VOICE)), ALARMS("Alarmy", listOf(Page.NOTICES, Page.WARNING)),
-    DEVICE("Urządzenie", listOf(Page.DISPLAY, Page.SOUND, Page.BATTERY)), HOUSE("Integracje", listOf(Page.CAMERAS, Page.PUMP, Page.WASTE, Page.BILLS, Page.CHECKS)), SYSTEM("System", listOf(Page.STATUS, Page.ACCOUNT))
+    DEVICE("Urządzenie", listOf(Page.DISPLAY, Page.SOUND, Page.BATTERY, Page.SYNC)), HOUSE("Integracje", listOf(Page.CAMERAS, Page.PUMP, Page.WASTE, Page.BILLS, Page.CHECKS)), SYSTEM("System", listOf(Page.STATUS, Page.ACCOUNT))
 }
 
 private val DIM = listOf(0, 15, 30, 60, 120, 180, 300, 600, 900, 1800, 3600)
@@ -139,6 +139,7 @@ fun SettingsScreen(ui: UiState, actions: Actions, start: Page, onPick: () -> Uni
                 Page.DISPLAY -> DisplayPage(ui, actions)
                 Page.SOUND -> SoundPage(ui, actions)
                 Page.BATTERY -> BatteryPage(ui, actions)
+                Page.SYNC -> SyncPage(ui, actions, ask)
                 Page.WARNING -> WarningPage(ui, actions)
                 Page.VOICE -> VoicePage(ui, actions)
                 Page.CONFIRM -> ConfirmPage(ui, actions, ask)

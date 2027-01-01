@@ -1,5 +1,10 @@
 # Co się zmieniło
 
+## 0.18.0
+- **Wspólne dane na kilku urządzeniach:** opłaty, przeglądy i wywóz śmieci mogą być takie same np. na telefonie i tablecie. Połączysz je w Ustawienia → Urządzenie → Wspólne dane: jedno pokazuje kod, drugie go wpisuje.
+- Zmiana na jednym urządzeniu pojawia się na drugim, gdy oba mają otwarte OneHome w tej samej sieci domowej. Zmiany zrobione osobno łączą się przy następnym spotkaniu. Dane są szyfrowane i nie przechodzą przez internet.
+- Łączenie niczego nie usuwa, a ten sam rachunek wpisany na obu urządzeniach zostaje raz.
+
 ## 0.17.0
 - **Telefon w pionie:** po obróceniu telefonu zakładki są na dole, boksy stoją jeden pod drugim, a ustawienia, terminy, kamery i okna mieszczą się na szerokość ekranu. W poziomie i na tabletach nic się nie zmienia.
 - Kolejność boksów w pionie wynika z układu w poziomie. Ich miejsce i wielkość zmienisz po obróceniu telefonu poziomo.

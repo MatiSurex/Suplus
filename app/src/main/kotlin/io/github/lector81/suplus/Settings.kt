@@ -21,10 +21,12 @@ import io.github.lector81.suplus.core.Limit
 import io.github.lector81.suplus.core.NoticeType
 import io.github.lector81.suplus.core.Period
 import io.github.lector81.suplus.core.PinStore
+import io.github.lector81.suplus.core.SyncLog
 import io.github.lector81.suplus.core.canNotify
 import io.github.lector81.suplus.core.noticeType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.json.JSONObject
 import java.security.SecureRandom
 
 /** Wszystkie ustawienia panelu. Domyslne wartosci sa takie jak w SupLans. */
@@ -183,9 +185,12 @@ data class Settings(
     val configured get() = server.isNotEmpty() && email.isNotEmpty()
 }
 
-class SettingsStore(context: Context) : PinStore {
-    private val prefs = context.getSharedPreferences("suplus", Context.MODE_PRIVATE)
+class SettingsStore(context: Context, file: String = "suplus") : PinStore {
+    private val prefs = context.getSharedPreferences(file, Context.MODE_PRIVATE)
     private val state = MutableStateFlow(load())
+    /** Kiedy zmienily sie oplaty, przeglady i harmonogram smieci; takze bez polaczonych urzadzen. */
+    @Volatile var log: SyncLog = loadLog()
+        private set
     val flow: StateFlow<Settings> get() = state
     val value: Settings get() = state.value
 
@@ -199,8 +204,35 @@ class SettingsStore(context: Context) : PinStore {
     @Synchronized
     fun update(change: (Settings) -> Settings) {
         val s = change(state.value)
-        if (s == state.value) return
+        val old = state.value
+        if (s == old) return
+        write(s, if (s.bills == old.bills && s.checks == old.checks && s.waste == old.waste && s.wasteNote == old.wasteNote) log else log.note(SyncFile.entries(s), System.currentTimeMillis()))
+    }
+
+    /** Dolacza zmiany z innego urzadzenia. true = cos sie tu zmienilo. */
+    @Synchronized
+    fun merge(other: SyncLog, join: Boolean = false): Boolean {
+        val next = (if (join) SyncFile.join(log, other) else log).merge(other)
+        if (next == log) return false
+        val s = SyncFile.apply(state.value, next)
+        return (s != state.value).also { write(s, next) }
+    }
+
+    /** Nowa grupa urzadzen zaczyna bez dawnych usuniec, zeby laczenie niczego nie skasowalo. */
+    @Synchronized
+    fun forgetGone() = write(state.value, log.withoutGone())
+
+    private fun loadLog(): SyncLog {
+        val now = SyncFile.entries(state.value)
+        val text = prefs.getString("dziennik", null) ?: return SyncLog().note(now, 1)
+        val old = runCatching { SyncFile.read(JSONObject(text)) }.getOrDefault(SyncLog())
+        // wpis, ktorego nie udalo sie odczytac z ustawien, nie jest usunieciem: wroci z drugiego urzadzenia
+        return SyncLog(old.all.filter { (k, e) -> e.value == null || k in now }).note(now, 1)
+    }
+
+    private fun write(s: Settings, next: SyncLog) {
         prefs.edit {
+            if (next != log || !prefs.contains("dziennik")) putString("dziennik", SyncFile.write(next).toString())
             putString("server", s.server)
             putString("email", s.email)
             putString("camh", s.camHost)
@@ -304,6 +336,7 @@ class SettingsStore(context: Context) : PinStore {
             putBoolean("vinfo", s.voiceInfo)
             putBoolean("upd", s.checkUpdates)
         }
+        log = next
         state.value = s
     }
 
@@ -312,8 +345,26 @@ class SettingsStore(context: Context) : PinStore {
     fun erase() {
         password = ""
         prefs.edit { clear() }
+        log = SyncLog()
         state.value = Settings()
     }
+
+    /** Wspolny klucz polaczonych urzadzen; null = nie ma zadnego. */
+    var syncKey: ByteArray?
+        get() = prefs.getString("wklucz", null)?.let { Base64.decode(it, Base64.NO_WRAP) }
+        set(v) = prefs.edit { if (v == null) remove("wklucz") else putString("wklucz", Base64.encodeToString(v, Base64.NO_WRAP)) }
+
+    /** Polaczono, ale jeszcze nie pobrano wspolnych danych. */
+    var joining: Boolean
+        get() = prefs.getBoolean("wnowe", false)
+        set(v) = prefs.edit { putBoolean("wnowe", v) }
+
+    var syncPeers: String
+        get() = prefs.getString("wlista", "") ?: ""
+        set(v) = prefs.edit { putString("wlista", v) }
+
+    /** Numer tego urzadzenia dla pozostalych. */
+    val syncId: String get() = key("wid").joinToString("") { "%02x".format(it) }
 
     /** Ostatnie odczyty czujnikow (Readings.save). */
     var readings: String

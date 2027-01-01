@@ -34,7 +34,12 @@ object ShareCode {
 }
 
 /** Czeka na jedno urzadzenie z poprawnym sekretem i oddaje mu tekst. Po kilku blednych probach konczy prace. */
-class ShareServer(private val text: String, port: Int = ShareCode.PORT, val secret: Int = SecureRandom().nextInt(10_000), private val onEnd: (Boolean) -> Unit) : Closeable {
+class ShareServer(
+    port: Int = ShareCode.PORT, val secret: Int = SecureRandom().nextInt(10_000), private val verb: String = LOOK,
+    private val text: (String) -> String, private val onEnd: (Boolean) -> Unit,
+) : Closeable {
+    constructor(text: String, port: Int = ShareCode.PORT, secret: Int = SecureRandom().nextInt(10_000), onEnd: (Boolean) -> Unit) : this(port, secret, LOOK, { text }, onEnd)
+
     private val server = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(port)) }
     val port: Int get() = server.localPort
     @Volatile private var closed = false
@@ -48,8 +53,10 @@ class ShareServer(private val text: String, port: Int = ShareCode.PORT, val secr
                 try {
                     c.use {
                         it.soTimeout = 5_000
-                        val asked = readLine(it, 40)
-                        if (asked == "SUPLUS1 %04d".format(secret)) {
+                        val asked = readLine(it, 300)
+                        val want = "$verb %04d".format(secret)
+                        if (asked == want || asked.startsWith("$want ")) {
+                            val text = text(asked.drop(want.length).trim())
                             it.getOutputStream().run { write("OK\n".toByteArray()); write(text.toByteArray()); flush() }
                             it.shutdownOutput()
                             done = true
@@ -58,7 +65,7 @@ class ShareServer(private val text: String, port: Int = ShareCode.PORT, val secr
                             it.getOutputStream().write("NIE\n".toByteArray())
                         }
                     }
-                } catch (e: IOException) {
+                } catch (e: Exception) {
                     wrong++                                  // zerwane polaczenie tez liczy sie jako proba
                 }
             }
@@ -73,6 +80,8 @@ class ShareServer(private val text: String, port: Int = ShareCode.PORT, val secr
     }
 }
 
+private const val LOOK = "SUPLUS1"
+
 private fun readLine(s: Socket, max: Int): String {
     val b = StringBuilder()
     while (b.length < max) {
@@ -84,7 +93,7 @@ private fun readLine(s: Socket, max: Int): String {
 }
 
 /** Pobiera tekst od nadawcy. Wyjatek ma komunikat do pokazania na ekranie. */
-fun fetchShared(host: String, secret: Int, port: Int = ShareCode.PORT, limit: Int = 1_000_000): String {
+fun fetchShared(host: String, secret: Int, port: Int = ShareCode.PORT, limit: Int = 1_000_000, verb: String = LOOK, more: String = ""): String {
     val s = Socket()
     try {
         s.connect(InetSocketAddress(host, port), 5_000)
@@ -95,7 +104,7 @@ fun fetchShared(host: String, secret: Int, port: Int = ShareCode.PORT, limit: In
     try {
         s.use {
             it.soTimeout = 10_000
-            it.getOutputStream().run { write("SUPLUS1 %04d\n".format(secret).toByteArray()); flush() }
+            it.getOutputStream().run { write(("$verb %04d".format(secret) + (if (more.isEmpty()) "" else " $more") + "\n").toByteArray()); flush() }
             if (readLine(it, 10) != "OK") throw IOException("Kod się nie zgadza. Sprawdź go na drugim urządzeniu.")
             val out = java.io.ByteArrayOutputStream()
             val buf = ByteArray(8192)
