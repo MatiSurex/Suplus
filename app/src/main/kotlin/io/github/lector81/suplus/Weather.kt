@@ -16,6 +16,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.util.Locale
 
 enum class Sky { CLEAR, PARTLY, CLOUDY, FOG, RAIN, SNOW, STORM }
@@ -56,7 +57,7 @@ data class Weather(val temp: Double, val code: Int, val day: Boolean, val days: 
 }
 
 /** Prognoza na jeden dzien. */
-data class Day(val date: LocalDate, val code: Int, val high: Double, val low: Double) {
+data class Day(val date: LocalDate, val code: Int, val high: Double, val low: Double, val rise: LocalTime? = null, val set: LocalTime? = null) {
     val sky: Sky get() = Weather(0.0, code, true).sky
 }
 
@@ -83,8 +84,10 @@ fun parseWeather(json: String): Weather {
         val code = daily.getJSONArray("weather_code")
         val high = daily.getJSONArray("temperature_2m_max")
         val low = daily.getJSONArray("temperature_2m_min")
+        // za kolem podbiegunowym slonce moze nie wzejsc: wtedy nie ma godziny
+        fun hour(key: String, i: Int) = daily.optJSONArray(key)?.takeIf { i < it.length() && !it.isNull(i) }?.getString(i)?.let { runCatching { LocalDateTime.parse(it).toLocalTime() }.getOrNull() }
         (0 until time.length()).filter { !code.isNull(it) && !high.isNull(it) && !low.isNull(it) }
-            .map { Day(LocalDate.parse(time.getString(it)), code.getInt(it), high.getDouble(it), low.getDouble(it)) }
+            .map { Day(LocalDate.parse(time.getString(it)), code.getInt(it), high.getDouble(it), low.getDouble(it), hour("sunrise", it), hour("sunset", it)) }
     }
     val hours = o.optJSONObject("hourly")?.let { h ->
         val time = h.getJSONArray("time")
@@ -137,7 +140,7 @@ class WeatherSource(private val store: SettingsStore, private val scope: Corouti
         next = now + RETRY
         job = scope.launch {
             try {
-                val w = withContext(Dispatchers.IO) { parseWeather(load("https://api.open-meteo.com/v1/forecast?$at&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=temperature_2m,weather_code,is_day,precipitation_probability,precipitation,wind_speed_10m&forecast_days=7&timezone=auto")) }
+                val w = withContext(Dispatchers.IO) { parseWeather(load("https://api.open-meteo.com/v1/forecast?$at&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset&hourly=temperature_2m,weather_code,is_day,precipitation_probability,precipitation,wind_speed_10m&forecast_days=7&timezone=auto")) }
                 got = SystemClock.elapsedRealtime()
                 next = got + REFRESH
                 state.value = w

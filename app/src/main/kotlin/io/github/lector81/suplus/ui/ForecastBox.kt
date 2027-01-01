@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.lector81.suplus.Hour
 import io.github.lector81.suplus.core.fmt
+import java.time.Duration
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
@@ -53,6 +54,13 @@ internal fun ForecastBox(ui: UiState, close: () -> Unit) = Shade(close) {
                 if (day != null) {
                     val rain = hours.getValue(day.date).mapNotNull { it.rain }.sum()
                     Txt("${DAYS[day.date.dayOfWeek.value - 1]}, ${day.date.dayOfMonth} ${MONTHS[day.date.monthValue - 1]}" + if (rain >= 0.1) " · opady ${fmt("%.1f", rain)} mm" else " · bez opadów", T.s16, C.Mut, lines = 1)
+                }
+            }
+            if (day?.rise != null && day.set != null) {
+                val long = Duration.between(day.rise, day.set).toMinutes()
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(if (narrow) 12.dp else 20.dp)) { SunTime(day.rise, true); SunTime(day.set, false) }
+                    if (long > 0) Txt("dzień ${long / 60} h ${long % 60} min", T.s16.copy(fontSize = T.s16.fontSize * 0.9f), C.Mut, lines = 1)
                 }
             }
             Btn(close, Modifier.size(52.dp), icon = Icons.Close, label = "Zamknij")

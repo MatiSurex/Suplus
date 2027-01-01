@@ -1,5 +1,8 @@
 # Co się zmieniło
 
+## 0.20.0
+- **Wschód i zachód słońca** obok pogody na górze ekranu, a w oknie prognozy także dla kolejnych dni, z długością dnia.
+
 ## 0.19.1
 - **Poprawka obracania:** przy ustawieniu „Obracaj z telefonem” OneHome sam odczytuje przechylenie telefonu. Na niektórych telefonach automatyczne obracanie Androida nie działało, mimo że było włączone.
 

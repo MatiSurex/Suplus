@@ -2,14 +2,20 @@ package io.github.lector81.suplus.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -30,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import io.github.lector81.suplus.Sky
 import io.github.lector81.suplus.core.Old
 import io.github.lector81.suplus.core.fmt
+import java.time.LocalTime
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -57,7 +64,7 @@ fun cityLines(name: String): String {
 
 /**
  * Miasto, opis pogody, ikona i temperatura na srodku wolnego miejsca. Temperatura jest z pogody, chyba ze wskazano wlasny termometr;
- * gdy ten milczy, wraca temperatura z pogody. Opis znika, gdy sie nie miesci.
+ * gdy ten milczy, wraca temperatura z pogody. Gdy brakuje miejsca, znika opis, a potem wschod i zachod slonca.
  */
 @Composable
 fun WeatherBar(ui: UiState, modifier: Modifier, open: () -> Unit = {}) {
@@ -71,6 +78,7 @@ fun WeatherBar(ui: UiState, modifier: Modifier, open: () -> Unit = {}) {
     val long = city.lines().maxOf { it.length } > 14
     val size = if (two) (if (long) 24 else 30) else if (long) 28 else 36
 
+    val sun = w?.days?.firstOrNull { it.date == ui.now.toLocalDate() }
     // bez wybranego miasta nie ma prognozy, wiec nie ma czego otwierac
     val tap = if (city.isEmpty()) Modifier else RoundedCornerShape(14.dp).let { Modifier.ring(it).clip(it).clickable(onClickLabel = "Prognoza godzinowa", role = Role.Button, onClick = open) }
     Layout(modifier = modifier.then(tap), content = {
@@ -81,12 +89,13 @@ fun WeatherBar(ui: UiState, modifier: Modifier, open: () -> Unit = {}) {
             else if (temp != null) Icon(Icons.Thermo, null, Modifier.size(28.dp, 44.dp), tint = if (old == null) C.Blue else C.Mut)
         }
         Box { if (temp != null) Txt(degrees(temp), T.s36.copy(fontSize = 46.sp), if (old == null) C.Fg else C.Mut, lines = 1) }
+        Box { if (sun?.rise != null && sun.set != null) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { SunTime(sun.rise, true); SunTime(sun.set, false) } }
     }) { m, c ->
-        val gaps = listOf(36.dp, 14.dp, 12.dp).map { it.roundToPx() }
+        val gaps = listOf(36.dp, 14.dp, 12.dp, 22.dp).map { it.roundToPx() }
         val want = m.map { it.maxIntrinsicWidth(Constraints.Infinity) }
         fun total(use: List<Int>) = use.sumOf { want[it] } + use.dropLast(1).sumOf { gaps[it] }
         val all = m.indices.filter { want[it] > 0 }
-        val use = if (total(all) <= c.maxWidth) all else all - 1
+        val use = listOf(all, all - 1, all - 4).firstOrNull { total(it) <= c.maxWidth } ?: (all - 1 - 4)
         val room = c.maxWidth - (total(use) - (if (0 in use) want[0] else 0))
         val p = use.map { it to m[it].measure(Constraints()) }
         val height = p.maxOfOrNull { it.second.height } ?: 0
@@ -103,6 +112,30 @@ fun WeatherBar(ui: UiState, modifier: Modifier, open: () -> Unit = {}) {
                 x += wide(i, b.width) + gaps.getOrElse(i) { 0 }
             }
         }
+    }
+}
+
+/** Godzina wschodu (zolte, strzalka w gore) albo zachodu (pomaranczowe, w dol). */
+@Composable
+internal fun SunTime(at: LocalTime, up: Boolean) {
+    val time = "%d:%02d".format(at.hour, at.minute)
+    Row(
+        Modifier.semantics { contentDescription = (if (up) "Wschód" else "Zachód") + " słońca" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Canvas(Modifier.size(24.dp, 22.dp)) {
+            val c = if (up) C.Yellow else C.Orange
+            val u = size.width / 24
+            fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(c, Offset(x1 * u, y1 * u), Offset(x2 * u, y2 * u), 1.8f * u, StrokeCap.Round)
+            drawArc(c, 180f, 180f, true, Offset(6 * u, 11 * u), Size(12 * u, 12 * u))
+            line(1f, 20.5f, 23f, 20.5f)
+            line(1.5f, 14f, 3.5f, 14.8f)
+            line(22.5f, 14f, 20.5f, 14.8f)
+            line(12f, 1f, 12f, 8f)
+            val (tip, wing) = if (up) 1f to 4f else 8f to 5f
+            line(9f, wing, 12f, tip)
+            line(15f, wing, 12f, tip)
+        }
+        Txt(time, T.s16, lines = 1)
     }
 }
 

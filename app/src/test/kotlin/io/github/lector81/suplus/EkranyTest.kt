@@ -2485,7 +2485,7 @@ class EkranyTest {
     private val hourly = LocalDate.of(2026, 12, 21).let { d0 ->
         val codes = listOf(3, 61, 2, 73, 0, 45, 80)
         forecast.copy(
-            days = codes.mapIndexed { i, c -> Day(d0.plusDays(i.toLong()), c, 6.0 - i, 1.0 - i) },
+            days = codes.mapIndexed { i, c -> Day(d0.plusDays(i.toLong()), c, 6.0 - i, 1.0 - i, java.time.LocalTime.of(7, 58 + i % 2), java.time.LocalTime.of(15, 41 + i)) },
             hours = (0 until 7 * 24).map { n ->
                 val at = d0.atStartOfDay().plusHours(n.toLong())
                 Hour(at, if (n % 5 == 0) 3 else codes[n / 24], 3.5 - n / 24 + kotlin.math.sin((at.hour - 8) / 3.8) * 3, at.hour in 8..15, (n * 7) % 100, if (n / 24 == 1) 0.2 else 0.0, 8.0 + n % 13)
@@ -2497,6 +2497,9 @@ class EkranyTest {
     fun prognozaGodzinowa() {
         ui = set { copy(outdoor = 0) }.copy(weather = hourly)
         rule.setContent { PanelScreen(ui, live) }
+        rule.onNodeWithText("15:41", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Pochmurno", useUnmergedTree = true).assertIsDisplayed()
+        shot("slonce")
         rule.onNodeWithText("Poznań").performClick()
         rule.onNodeWithText("Teraz").assertIsDisplayed()                         // 18:42, wiec pierwsza jest 18
         rule.onNodeWithText("17:00").assertDoesNotExist()
@@ -2504,6 +2507,8 @@ class EkranyTest {
         rule.onNodeWithText("wtorek").performClick()
         rule.onNodeWithText("wtorek, 22 grudnia · opady 4,8 mm").assertIsDisplayed()
         for (h in 0..23) rule.onNodeWithText("$h:00").assertIsDisplayed()
+        rule.onNodeWithText("dzień 7 h 43 min").assertIsDisplayed()
+        rule.onNodeWithText("15:42").assertIsDisplayed()
         shot("prognoza-godzinowa")
         ui = ui.copy(weather = null)
         rule.onNodeWithText("Prognoza jeszcze się nie pobrała", substring = true).assertIsDisplayed()
@@ -2527,6 +2532,9 @@ class EkranyTest {
     fun prognozaNaTelefonie() {
         ui = onPhone.copy(weather = hourly)
         rule.setContent { PanelScreen(ui, live) }
+        rule.onNodeWithText("15:41", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("Pochmurno", useUnmergedTree = true).assertIsNotDisplayed()
+        shot("slonce-telefon")
         rule.onNodeWithText("Poznań").performClick()
         rule.onNodeWithText("wt").performClick()
         for (h in 0..23) rule.onNodeWithText("$h:00").assertIsDisplayed()
@@ -2537,5 +2545,19 @@ class EkranyTest {
     fun godzinyZSerwisu() {
         val w = parseWeather("""{"current":{"temperature_2m":7.3,"weather_code":3,"is_day":1},"hourly":{"time":["2026-12-27T00:00","2026-12-27T01:00","2026-12-27T02:00"],"temperature_2m":[1.5,null,2],"weather_code":[61,3,0],"is_day":[0,0,1],"precipitation_probability":[80,1,null],"precipitation":[0.4,0,0],"wind_speed_10m":[12.3,1,5]}}""")
         assertEquals(listOf(Hour(LocalDateTime.of(2026, 12, 27, 0, 0), 61, 1.5, false, 80, 0.4, 12.3), Hour(LocalDateTime.of(2026, 12, 27, 2, 0), 0, 2.0, true, null, 0.0, 5.0)), w.hours)
+    }
+
+    @Test
+    fun slonceGdyCiasno() {
+        show(set { copy(city = "Grodzisk Wielkopolski") }.copy(weather = hourly, update = UpdateState.Available("9.9.9")))
+        rule.onNodeWithText("Pochmurno", useUnmergedTree = true).assertIsNotDisplayed()
+        rule.onNodeWithText("Grodzisk\nWielkopolski").assertIsDisplayed()
+        shot("slonce-ciasno")
+    }
+
+    @Test
+    fun slonceZSerwisu() {
+        val w = parseWeather("""{"current":{"temperature_2m":7.3,"weather_code":3},"daily":{"time":["2026-12-27","2026-12-28"],"weather_code":[3,61],"temperature_2m_max":[8,6],"temperature_2m_min":[4,1],"sunrise":["2026-12-27T08:00",null],"sunset":["2026-12-27T15:45",null]}}""")
+        assertEquals(listOf(java.time.LocalTime.of(8, 0) to java.time.LocalTime.of(15, 45), null to null), w.days.map { it.rise to it.set })
     }
 }
