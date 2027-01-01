@@ -40,7 +40,7 @@ na jednym, dużym ekranie: na ścianie, na biurku albo na starym tablecie z szuf
 - **Woda, gaz i ciepło** oraz kanały ogólnego przeznaczenia z jednostką z SUPLA Cloud.
 - **Temperatura i wilgotność.** Gdy czujnik milczy, widać ostatni odczyt z godziną.
 - **Bateria** czujników, które podają SUPLI jej poziom.
-- **Miasto i pogoda** na górze ekranu, z temperaturą z internetu albo z własnego termometru w SUPLA.
+- **Miasto i pogoda** na górze ekranu, z temperaturą z internetu albo z własnego termometru w SUPLA. Po dotknięciu: prognoza godzinowa na 7 dni.
 
 <table>
 <tr><td><img src="docs/ekran-czujniki-kafelki.png" alt="Czujniki i liczniki"></td><td><img src="docs/okno-licznika.png" alt="Gniazdko z licznikiem"></td></tr>

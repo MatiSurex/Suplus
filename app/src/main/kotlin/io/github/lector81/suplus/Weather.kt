@@ -15,12 +15,13 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.Locale
 
 enum class Sky { CLEAR, PARTLY, CLOUDY, FOG, RAIN, SNOW, STORM }
 
 /** Pogoda w tej chwili. code = kod pogody WMO. */
-data class Weather(val temp: Double, val code: Int, val day: Boolean, val days: List<Day> = emptyList()) {
+data class Weather(val temp: Double, val code: Int, val day: Boolean, val days: List<Day> = emptyList(), val hours: List<Hour> = emptyList()) {
     val sky: Sky get() = when (code) {
         0, 1 -> Sky.CLEAR
         2 -> Sky.PARTLY
@@ -59,6 +60,11 @@ data class Day(val date: LocalDate, val code: Int, val high: Double, val low: Do
     val sky: Sky get() = Weather(0.0, code, true).sky
 }
 
+/** Prognoza na godzine. [chance] = szansa opadow w %, [rain] = mm, [wind] = km/h; null = serwis nie podal. */
+data class Hour(val at: LocalDateTime, val code: Int, val temp: Double, val day: Boolean = true, val chance: Int? = null, val rain: Double? = null, val wind: Double? = null) {
+    val sky: Sky get() = Weather(0.0, code, true).sky
+}
+
 data class City(val name: String, val region: String, val lat: Double, val lon: Double)
 
 sealed interface CitySearch {
@@ -80,7 +86,16 @@ fun parseWeather(json: String): Weather {
         (0 until time.length()).filter { !code.isNull(it) && !high.isNull(it) && !low.isNull(it) }
             .map { Day(LocalDate.parse(time.getString(it)), code.getInt(it), high.getDouble(it), low.getDouble(it)) }
     }
-    return Weather(now.getDouble("temperature_2m"), now.getInt("weather_code"), now.optInt("is_day", 1) != 0, days)
+    val hours = o.optJSONObject("hourly")?.let { h ->
+        val time = h.getJSONArray("time")
+        fun num(key: String, i: Int): Double? = h.optJSONArray(key)?.takeIf { i < it.length() && !it.isNull(i) }?.getDouble(i)
+        (0 until time.length()).mapNotNull { i ->
+            val code = num("weather_code", i) ?: return@mapNotNull null
+            val temp = num("temperature_2m", i) ?: return@mapNotNull null
+            Hour(LocalDateTime.parse(time.getString(i)), code.toInt(), temp, num("is_day", i) != 0.0, num("precipitation_probability", i)?.toInt(), num("precipitation", i), num("wind_speed_10m", i))
+        }
+    } ?: emptyList()
+    return Weather(now.getDouble("temperature_2m"), now.getInt("weather_code"), now.optInt("is_day", 1) != 0, days, hours)
 }
 
 fun parseCities(json: String): List<City> {
@@ -122,7 +137,7 @@ class WeatherSource(private val store: SettingsStore, private val scope: Corouti
         next = now + RETRY
         job = scope.launch {
             try {
-                val w = withContext(Dispatchers.IO) { parseWeather(load("https://api.open-meteo.com/v1/forecast?$at&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=5&timezone=auto")) }
+                val w = withContext(Dispatchers.IO) { parseWeather(load("https://api.open-meteo.com/v1/forecast?$at&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=temperature_2m,weather_code,is_day,precipitation_probability,precipitation,wind_speed_10m&forecast_days=7&timezone=auto")) }
                 got = SystemClock.elapsedRealtime()
                 next = got + REFRESH
                 state.value = w

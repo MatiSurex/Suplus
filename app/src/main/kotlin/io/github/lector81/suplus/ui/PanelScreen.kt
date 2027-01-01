@@ -250,6 +250,7 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
     val openBell = { bell = ui.settings.noticesSeen; actions.readNotices() }
     var setup by remember { mutableStateOf(startPage) }       // strona ustawien, ktora jest teraz otwarta
     var camera by remember { mutableStateOf<String?>(null) }  // kamera otwarta z bliska
+    var sky by remember { mutableStateOf(false) }              // okno z prognoza godzinowa
     var zoom by remember { mutableStateOf<Pair<Int, String>?>(null) }   // kamera z ruchem na calym ekranie; numer liczy czas od nowa
     var closed by remember { mutableStateOf("" to 0L) }       // recznie zamknieta: przez minute nie wyskakuje znowu
     var picking by remember { mutableStateOf(false) }         // wybor termometru do gornego paska
@@ -328,7 +329,7 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                     // jedno miejsce dla obu ulozen, zeby obrot nie zamykal otwartej strony ani formularza
                     Column(Modifier.fillMaxSize().padding(if (narrow) PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (bar) BAR.dp else 0.dp) else PaddingValues(start = 120.dp, end = 24.dp, top = 24.dp))) {
                         if (home.editing && here != null) EditBar(ui, here, actions, home)
-                        else Header(ui, { page = Page.BATTERY; visit++; tab = Tab.PANEL }, { tab = Tab.PANEL }, openBell) {
+                        else Header(ui, { page = Page.BATTERY; visit++; tab = Tab.PANEL }, { tab = Tab.PANEL }, openBell, { sky = true }) {
                             if (ui.settings.voiceInfo) actions.listen()
                             else question = Question(
                                 "Sterowanie głosem",
@@ -411,6 +412,7 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                     val v = ui.channels.firstOrNull { it.id == id }
                     if (v?.light != null) LampBox(v, asking, { lamp = null; hold(P.SUBJECT_CHANNEL, id) }) { lamp = null } else lamp = null
                 }
+                if (sky && ui.settings.city.isNotEmpty()) ForecastBox(ui) { sky = false }
                 if (ui.share != ShareState.Off) ShareBox(ui.share, actions)
                 question?.let { q -> QuestionBox(q) { question = null } }
                 if (ui.warnings.isNotEmpty()) WarningBox(ui.warnings, actions::muteWarning)
@@ -425,7 +427,7 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
 private const val MOTION_SHOWN = 15_000L
 
 @Composable
-private fun Header(ui: UiState, onBattery: () -> Unit, onUpdate: () -> Unit, onBell: () -> Unit, onMic: () -> Unit) {
+private fun Header(ui: UiState, onBattery: () -> Unit, onUpdate: () -> Unit, onBell: () -> Unit, onSky: () -> Unit, onMic: () -> Unit) {
     val update = ui.update is UpdateState.Available || ui.update is UpdateState.Downloading
     val mic = Modifier.size(68.dp).border(4.dp, C.Acc.copy(alpha = 0.3f), CircleShape).padding(4.dp)
     if (LocalNarrow.current) return Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -435,12 +437,12 @@ private fun Header(ui: UiState, onBattery: () -> Unit, onUpdate: () -> Unit, onB
             Bell(ui, onBell)
             if (ui.settings.voice) Btn(onMic, mic, icon = Icons.Mic, iconSize = 26, label = "Mikrofon", bg = C.Acc, fg = C.OnAcc, shape = CircleShape)
         }
-        if (ui.settings.city.isNotEmpty() || outside(ui).temp != null) WeatherBar(ui, Modifier.fillMaxWidth())
+        if (ui.settings.city.isNotEmpty() || outside(ui).temp != null) WeatherBar(ui, Modifier.fillMaxWidth(), onSky)
         if (update) Btn(onUpdate, Modifier.fillMaxWidth().height(48.dp), "Dostępna aktualizacja", style = T.s16, bg = C.Card, fg = C.Orange)
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 80.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         ClockBox(ui, onBattery)
-        WeatherBar(ui, Modifier.weight(1f))
+        WeatherBar(ui, Modifier.weight(1f), onSky)
         if (update)
             Btn(onUpdate, Modifier.size(230.dp, 48.dp), "Dostępna aktualizacja", style = T.s16, bg = C.Card, fg = C.Orange)
         LinkState(ui)

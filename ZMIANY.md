@@ -1,5 +1,8 @@
 # Co się zmieniło
 
+## 0.19.0
+- **Prognoza godzinowa na 7 dni:** dotknij pogody na górze ekranu. Dla każdej godziny widać niebo, temperaturę, szansę opadów i wiatr, a dla całego dnia sumę opadów. Miejscowość wybierasz jak dotąd w Wygląd → Pogoda.
+
 ## 0.18.1
 - **Poprawka układu pionowego:** aplikacja była na stałe zablokowana w poziomie, więc układ z wersji 0.17.0 nie pokazywał się na telefonie. Teraz obraca się razem z telefonem.
 - Na telefonie w Ustawienia → Urządzenie → Ekran wybierzesz: obracaj z telefonem, zawsze pionowo albo zawsze poziomo. Tablety i telewizory zostają poziomo.

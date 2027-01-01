@@ -1073,7 +1073,7 @@ class EkranyTest {
     @Test
     fun pogodaDluga() {
         show(set { copy(city = "Grodzisk Wielkopolski") }.copy(weather = Weather(-12.4, 56, true), update = UpdateState.Available("9.9.9")))
-        rule.onNodeWithText("Marznąca mżawka").assertIsNotDisplayed()             // nie miesci sie obok aktualizacji
+        rule.onNodeWithText("Marznąca mżawka", useUnmergedTree = true).assertIsNotDisplayed()             // nie miesci sie obok aktualizacji
         rule.onNodeWithText("Grodzisk\nWielkopolski").assertIsDisplayed()
         shot("pogoda-ciasno")
     }
@@ -2478,5 +2478,63 @@ class EkranyTest {
         assertEquals(listOf(13, 12, 6, 6), listOf(orientation(true, 0), orientation(true, 1), orientation(true, 2), orientation(false, 1)))
         SettingsStore(app, "obrot").update { it.copy(turn = 1) }
         assertEquals(1, SettingsStore(app, "obrot").value.turn)
+    }
+
+    // ---- prognoza godzinowa ----
+    private val hourly = LocalDate.of(2026, 12, 21).let { d0 ->
+        val codes = listOf(3, 61, 2, 73, 0, 45, 80)
+        forecast.copy(
+            days = codes.mapIndexed { i, c -> Day(d0.plusDays(i.toLong()), c, 6.0 - i, 1.0 - i) },
+            hours = (0 until 7 * 24).map { n ->
+                val at = d0.atStartOfDay().plusHours(n.toLong())
+                Hour(at, if (n % 5 == 0) 3 else codes[n / 24], 3.5 - n / 24 + kotlin.math.sin((at.hour - 8) / 3.8) * 3, at.hour in 8..15, (n * 7) % 100, if (n / 24 == 1) 0.2 else 0.0, 8.0 + n % 13)
+            },
+        )
+    }
+
+    @Test
+    fun prognozaGodzinowa() {
+        ui = set { copy(outdoor = 0) }.copy(weather = hourly)
+        rule.setContent { PanelScreen(ui, live) }
+        rule.onNodeWithText("Poznań").performClick()
+        rule.onNodeWithText("Teraz").assertIsDisplayed()                         // 18:42, wiec pierwsza jest 18
+        rule.onNodeWithText("17:00").assertDoesNotExist()
+        rule.onNodeWithText("23:00").assertIsDisplayed()
+        rule.onNodeWithText("wtorek").performClick()
+        rule.onNodeWithText("wtorek, 22 grudnia · opady 4,8 mm").assertIsDisplayed()
+        for (h in 0..23) rule.onNodeWithText("$h:00").assertIsDisplayed()
+        shot("prognoza-godzinowa")
+        ui = ui.copy(weather = null)
+        rule.onNodeWithText("Prognoza jeszcze się nie pobrała", substring = true).assertIsDisplayed()
+        rule.onNodeWithContentDescription("Zamknij").performClick()
+        rule.onNodeWithText("Prognoza jeszcze się nie pobrała", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w914dp-h411dp-land-hdpi")
+    fun prognozaNaTelefoniePoziomo() {
+        ui = set { copy(outdoor = 0) }.copy(weather = hourly)
+        rule.setContent { PanelScreen(ui, live) }
+        rule.onNodeWithText("Poznań").performClick()
+        rule.onNodeWithText("wtorek").performClick()
+        shot("prognoza-telefon-poziomo")
+        for (h in listOf(0, 11, 12, 23)) rule.onNodeWithText("$h:00").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-port-hdpi")
+    fun prognozaNaTelefonie() {
+        ui = onPhone.copy(weather = hourly)
+        rule.setContent { PanelScreen(ui, live) }
+        rule.onNodeWithText("Poznań").performClick()
+        rule.onNodeWithText("wt").performClick()
+        for (h in 0..23) rule.onNodeWithText("$h:00").assertIsDisplayed()
+        shot("prognoza-telefon")
+    }
+
+    @Test
+    fun godzinyZSerwisu() {
+        val w = parseWeather("""{"current":{"temperature_2m":7.3,"weather_code":3,"is_day":1},"hourly":{"time":["2026-12-27T00:00","2026-12-27T01:00","2026-12-27T02:00"],"temperature_2m":[1.5,null,2],"weather_code":[61,3,0],"is_day":[0,0,1],"precipitation_probability":[80,1,null],"precipitation":[0.4,0,0],"wind_speed_10m":[12.3,1,5]}}""")
+        assertEquals(listOf(Hour(LocalDateTime.of(2026, 12, 27, 0, 0), 61, 1.5, false, 80, 0.4, 12.3), Hour(LocalDateTime.of(2026, 12, 27, 2, 0), 0, 2.0, true, null, 0.0, 5.0)), w.hours)
     }
 }

@@ -511,7 +511,7 @@ private fun OfflineCard(ui: UiState, actions: Actions) = Card("KANAŁY OFFLINE")
 private fun WeatherCard(ui: UiState, actions: Actions, onPick: () -> Unit) = Card("POGODA NA GÓRZE EKRANU") {
     val s = ui.settings
     var name by rememberSaveable { mutableStateOf("") }
-    if (s.city.isNotEmpty()) Line(s.city, if (ui.weather != null) "Pogoda odświeża się co 15 minut." else "Czekam na pogodę...") {
+    if (s.city.isNotEmpty()) Line(s.city, if (ui.weather != null) "Pogoda odświeża się co 15 minut. Dotknij jej na górze ekranu, żeby zobaczyć prognozę godzinową na 7 dni." else "Czekam na pogodę...") {
         Btn({ actions.change { it.copy(city = "") } }, Modifier.height(48.dp), "Usuń", style = T.s16, label = "usuń miasto")
     }
     Row(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -1,11 +1,15 @@
 package io.github.lector81.suplus.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -56,7 +60,7 @@ fun cityLines(name: String): String {
  * gdy ten milczy, wraca temperatura z pogody. Opis znika, gdy sie nie miesci.
  */
 @Composable
-fun WeatherBar(ui: UiState, modifier: Modifier) {
+fun WeatherBar(ui: UiState, modifier: Modifier, open: () -> Unit = {}) {
     val w = ui.weather
     val o = outside(ui)
     val old = o.old
@@ -67,7 +71,9 @@ fun WeatherBar(ui: UiState, modifier: Modifier) {
     val long = city.lines().maxOf { it.length } > 14
     val size = if (two) (if (long) 24 else 30) else if (long) 28 else 36
 
-    Layout(modifier = modifier, content = {
+    // bez wybranego miasta nie ma prognozy, wiec nie ma czego otwierac
+    val tap = if (city.isEmpty()) Modifier else RoundedCornerShape(14.dp).let { Modifier.ring(it).clip(it).clickable(onClickLabel = "Prognoza godzinowa", role = Role.Button, onClick = open) }
+    Layout(modifier = modifier.then(tap), content = {
         Box { if (city.isNotEmpty()) Txt(city, T.s36.copy(fontSize = size.sp, lineHeight = (size * 1.2f).sp), lines = 2, align = TextAlign.Center) }
         Box { if (text.isNotEmpty()) Txt(text, T.s24, C.Mut, lines = 1) }
         Box {
