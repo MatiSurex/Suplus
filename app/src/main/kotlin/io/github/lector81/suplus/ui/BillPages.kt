@@ -119,8 +119,8 @@ internal fun BillsPage(ui: UiState, book: Book, actions: Actions, ask: (Question
         }
         val bills = book.list(ui.settings)
         val open = unpaid(bills)
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1.25f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Halves(16.dp, 1.25f, {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Card(book.open) {
                     if (open.isEmpty()) Txt(if (bills.isEmpty()) book.empty else book.clear, T.s20, if (bills.isEmpty()) C.Mut else C.Green)
                     for (b in open) Row(
@@ -151,7 +151,8 @@ internal fun BillsPage(ui: UiState, book: Book, actions: Actions, ask: (Question
                     }
                 }
             }
-            Column(Modifier.weight(1f)) {
+        }, {
+            Column {
                 Card("KALENDARZ") {
                     val due = bills.mapNotNull { b -> b.dueIn(month)?.let { b to it } }.sortedBy { it.second }
                     val paid = bills.flatMap { b -> b.paid.filter { YearMonth.from(it.due) == month }.map { b to it } }
@@ -174,7 +175,7 @@ internal fun BillsPage(ui: UiState, book: Book, actions: Actions, ask: (Question
                     }
                 }
             }
-        }
+        })
     }
 }
 
@@ -226,8 +227,8 @@ private fun BillForm(b: Bill, book: Book, today: LocalDate, close: () -> Unit, r
         wrong = if (name.isBlank()) "Wpisz nazwę." else if (sum.isNotBlank() && cents == null) "Wpisz kwotę cyframi, np. 129,90." else ""
         if (wrong.isEmpty()) save(b.copy(name = name.trim(), cents = cents, every = every).move(due))
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-        Column(Modifier.weight(1.25f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Halves(32.dp, 1.25f, {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (b.name.isEmpty() && book.ready.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { for (t in book.ready) Option(t, name == t) { name = t } }
             Field(book.hint, name, KeyboardType.Text) { name = it.take(40) }
             Field("Kwota w zł, możesz zostawić puste", sum, KeyboardType.Decimal, done) { sum = it.take(14) }
@@ -240,11 +241,12 @@ private fun BillForm(b: Bill, book: Book, today: LocalDate, close: () -> Unit, r
                 if (b.name.isNotEmpty()) Btn(remove, Modifier.weight(1f).height(56.dp), "Usuń", fg = C.Red)
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    }, {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Txt("Termin: ${dayText(due)} ${due.year}", T.s20, lines = 1)
             MonthGrid(month, { month = it }, today, due, { emptyList() }) { due = it }
         }
-    }
+    })
 }
 
 @Composable

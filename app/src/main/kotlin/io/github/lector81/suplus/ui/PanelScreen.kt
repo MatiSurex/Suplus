@@ -1,5 +1,9 @@
 package io.github.lector81.suplus.ui
 
+import androidx.compose.foundation.layout.ime
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.PaddingValues
 import io.github.lector81.suplus.core.Bill
 import io.github.lector81.suplus.MotionState
 import io.github.lector81.suplus.ChartData
@@ -251,8 +255,12 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
     // Uklad jest zaprojektowany na 1280 jednostek szerokosci (jak ekran SupLans) i skaluje sie do kazdego tabletu
     BoxWithConstraints(Modifier.fillMaxSize().background(C.Bg)) {
         val d = LocalDensity.current
-        val k = (maxWidth.value / 1280f).coerceIn(0.6f, 1.6f)
-        CompositionLocalProvider(LocalDensity provides Density(d.density * k, d.fontScale.coerceIn(1f, 1.15f)), LocalOwnIcons provides ownIcons(ui), LocalTileIcons provides ui.settings.tileIcons) {
+        val narrow = isNarrow(maxWidth, maxHeight)
+        val k = (maxWidth.value / if (narrow) NARROW else WIDE).coerceIn(0.6f, 1.6f)
+        home.narrow = narrow
+        home.refuse = { actions.say("Żeby zmienić układ boksów, obróć telefon poziomo.") }
+        LaunchedEffect(narrow) { if (narrow) home.stop() }
+        CompositionLocalProvider(LocalDensity provides Density(d.density * k, d.fontScale.coerceIn(1f, 1.15f)), LocalOwnIcons provides ownIcons(ui), LocalTileIcons provides ui.settings.tileIcons, LocalNarrow provides narrow) {
             Box(Modifier.fillMaxSize().safeDrawingPadding().onGloballyPositioned { home.root = it; side.root = it }) {
                 val hidden = ui.hidden
                 val byRoom = ui.settings.byLocation
@@ -298,13 +306,20 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                     }
                 }
                 if (!ui.settings.setupDone && ui.link.link != Link.OK) SetupScreen(ui, actions)
-                else Row(Modifier.fillMaxSize()) {
-                    SideBar(ui, tab, room, items, side, actions) { t, r ->
+                else Box(Modifier.fillMaxSize()) {
+                    val go = { t: Tab, r: Int ->
                         side.sorting = false
                         if (t == Tab.PANEL && !ui.settings.logoSeen) actions.change { it.copy(logoSeen = true) }
                         tab = t; room = r; page = Page.STATUS
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp, end = 24.dp, top = 24.dp)) {
+                    // klawiatura zabiera pol ekranu, wiec pasek na dole znika na czas pisania
+                    val ime = WindowInsets.ime
+                    val typing by remember(ime, d) { derivedStateOf { ime.getBottom(d) > 0 } }
+                    val bar = narrow && !typing
+                    if (bar) BottomBar(ui, tab, room, items, side, actions, Modifier.align(Alignment.BottomCenter), go)
+                    else if (!narrow) SideBar(ui, tab, room, items, side, actions, go)
+                    // jedno miejsce dla obu ulozen, zeby obrot nie zamykal otwartej strony ani formularza
+                    Column(Modifier.fillMaxSize().padding(if (narrow) PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = if (bar) BAR.dp else 0.dp) else PaddingValues(start = 120.dp, end = 24.dp, top = 24.dp))) {
                         if (home.editing && here != null) EditBar(ui, here, actions, home)
                         else Header(ui, { page = Page.BATTERY; visit++; tab = Tab.PANEL }, { tab = Tab.PANEL }, openBell) {
                             if (ui.settings.voiceInfo) actions.listen()
@@ -337,8 +352,8 @@ fun PanelScreen(full: UiState, actions: Actions, startTab: Tab = Tab.HOME, start
                                     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                         // trzy obok siebie, gdy mieszcza sie nazwy odpadow; inaczej po dwa w wierszu
                                         val tiles = listOfNotNull(Tab.WASTE.takeIf { bins }, Tab.BILLS.takeIf { pay }, Tab.CHECKS.takeIf { check })
-                                        for (two in tiles.chunked(if (wasteFits(ui)) 3 else 2)) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                            for (t in two) if (t == Tab.WASTE) WasteTile(ui, two.size, Modifier.weight(1f)) { tab = t } else BillTile(ui, if (t == Tab.BILLS) BILLS else CHECKS, two.size > 2, Modifier.weight(1f)) { tab = t }
+                                        for (two in tiles.chunked(if (narrow) 1 else if (wasteFits(ui)) 3 else 2)) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                            for (t in two) if (t == Tab.WASTE) WasteTile(ui, if (narrow) 2 else two.size, Modifier.weight(1f)) { tab = t } else BillTile(ui, if (t == Tab.BILLS) BILLS else CHECKS, two.size > 2, Modifier.weight(1f)) { tab = t }
                                         }
                                     }
                                 }) else null)
@@ -404,19 +419,34 @@ private const val MOTION_SHOWN = 15_000L
 
 @Composable
 private fun Header(ui: UiState, onBattery: () -> Unit, onUpdate: () -> Unit, onBell: () -> Unit, onMic: () -> Unit) {
+    val update = ui.update is UpdateState.Available || ui.update is UpdateState.Downloading
+    val mic = Modifier.size(68.dp).border(4.dp, C.Acc.copy(alpha = 0.3f), CircleShape).padding(4.dp)
+    if (LocalNarrow.current) return Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            ClockBox(ui, onBattery)
+            LinkState(ui, Modifier.weight(1f), Arrangement.End)
+            Bell(ui, onBell)
+            if (ui.settings.voice) Btn(onMic, mic, icon = Icons.Mic, iconSize = 26, label = "Mikrofon", bg = C.Acc, fg = C.OnAcc, shape = CircleShape)
+        }
+        if (ui.settings.city.isNotEmpty() || outside(ui).temp != null) WeatherBar(ui, Modifier.fillMaxWidth())
+        if (update) Btn(onUpdate, Modifier.fillMaxWidth().height(48.dp), "Dostępna aktualizacja", style = T.s16, bg = C.Card, fg = C.Orange)
+    }
     Row(Modifier.fillMaxWidth().heightIn(min = 80.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
         ClockBox(ui, onBattery)
         WeatherBar(ui, Modifier.weight(1f))
-        if (ui.update is UpdateState.Available || ui.update is UpdateState.Downloading)
+        if (update)
             Btn(onUpdate, Modifier.size(230.dp, 48.dp), "Dostępna aktualizacja", style = T.s16, bg = C.Card, fg = C.Orange)
-        val (text, color) = linkText(ui.link)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box(Modifier.size(10.dp).background(color, CircleShape))
-            Txt(text.replace(" z SUPLA", "\nz SUPLA").replace("Brak konf", "Brak\nkonf"), T.s16, C.Mut, lines = 2)
-        }
+        LinkState(ui)
         Bell(ui, onBell)
-        if (ui.settings.voice) Btn(onMic, Modifier.size(68.dp).border(4.dp, C.Acc.copy(alpha = 0.3f), CircleShape).padding(4.dp), icon = Icons.Mic, iconSize = 26, label = "Mikrofon", bg = C.Acc, fg = C.OnAcc, shape = CircleShape)
+        if (ui.settings.voice) Btn(onMic, mic, icon = Icons.Mic, iconSize = 26, label = "Mikrofon", bg = C.Acc, fg = C.OnAcc, shape = CircleShape)
     }
+}
+
+@Composable
+private fun LinkState(ui: UiState, modifier: Modifier = Modifier, side: Arrangement.Horizontal = Arrangement.Start) = Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = side) {
+    val (text, color) = linkText(ui.link)
+    Box(Modifier.size(10.dp).background(color, CircleShape))
+    Txt(text.replace(" z SUPLA", "\nz SUPLA").replace("Brak konf", "Brak\nkonf"), T.s16, C.Mut, Modifier.padding(start = 16.dp), lines = 2)
 }
 
 fun linkText(s: LinkStatus): Pair<String, Color> = when (s.link) {
@@ -435,7 +465,7 @@ private fun Toast(message: Pair<Int, String>) {
         delay(3500)
         shown = ""
     }
-    if (shown.isNotEmpty()) Box(Modifier.fillMaxSize().padding(start = 96.dp, bottom = 28.dp), contentAlignment = Alignment.BottomCenter) {
+    if (shown.isNotEmpty()) Box(Modifier.fillMaxSize().padding(if (LocalNarrow.current) PaddingValues(start = 16.dp, end = 16.dp, bottom = (BAR + 16).dp) else PaddingValues(start = 96.dp, bottom = 28.dp)), contentAlignment = Alignment.BottomCenter) {
         Txt(shown, T.s20, modifier = Modifier.widthIn(max = 900.dp).background(Color(0xFF2B3640), RoundedCornerShape(16.dp)).padding(horizontal = 24.dp, vertical = 14.dp))
     }
 }
@@ -452,7 +482,7 @@ internal fun Shade(onClick: () -> Unit, light: Boolean = false, step: Any = Unit
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (light) 0.35f else 0.8f)).pointerInput(Unit) { detectTapGestures { click() } }.then(if (light) Modifier else Modifier.imePadding()),
         contentAlignment = Alignment.Center,
-    ) { Box(Modifier.focusRequester(inside).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()) { content() } }
+    ) { Box(Modifier.padding(horizontal = if (LocalNarrow.current && !light) 10.dp else 0.dp).focusRequester(inside).focusProperties { exit = { FocusRequester.Cancel } }.focusGroup()) { content() } }
 }
 
 /** Dotkniecia wewnatrz okna nie zamykaja go. */
@@ -527,7 +557,7 @@ private fun WarningBox(list: List<Warning>, mute: () -> Unit) = Shade(mute) {
 private fun SetupScreen(ui: UiState, actions: Actions) {
     Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.width(640.dp).verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
+            Modifier.padding(horizontal = if (LocalNarrow.current) 20.dp else 0.dp).width(640.dp).verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(110.dp).clip(RoundedCornerShape(28.dp)))

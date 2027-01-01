@@ -84,6 +84,19 @@ internal fun ChartBox(v: ChannelView, ref: CounterRef, ui: UiState, actions: Act
     val values = data?.lines?.get(kind)
     val given = data?.lines?.get(Series.GIVEN)
     var chosen by remember(key, kind, phase, all?.edges) { mutableStateOf<Int?>(null) }
+    val narrow = LocalNarrow.current
+    val series = @Composable {
+        if (given != null) for ((color, name) in listOf(C.Green to "Pobrana", C.Blue to "Oddana")) {
+            Box(Modifier.size(14.dp).background(color, RoundedCornerShape(4.dp)))
+            Txt(name, T.s16, lines = 1)
+            Box(Modifier.width(4.dp))
+        }
+        if (kinds.size > 1) for (k in kinds) Choice(k.title, k == kind, 150) { kind = k }
+        if (all?.phases.orEmpty().isNotEmpty() || phase != 0) {
+            Choice("Razem", phase == 0, if (narrow) 76 else 92) { phase = 0 }
+            for (n in 1..3) if (phase == n || n in all?.phases.orEmpty()) Choice("L$n", phase == n, if (narrow) 52 else 64) { phase = n }
+        }
+    }
     Column(
         Modifier.padding(vertical = 16.dp).width(1120.dp).background(C.Card, RoundedCornerShape(28.dp)).keepTaps().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -94,24 +107,16 @@ internal fun ChartBox(v: ChannelView, ref: CounterRef, ui: UiState, actions: Act
                 val per = if (kind != Series.USE) "" else if (range == Range.DAY) " na godzinę" else if (range == Range.YEAR) " na miesiąc" else " na dzień"
                 Txt((if (given != null) "Energia" else kind.title) + per + chartUnit(ref, kind).let { if (it.isEmpty()) "" else " · $it" }, T.s16, C.Mut, lines = 1)
             }
-            for (r in Range.entries) Choice(r.title, r == range, 92) { range = r; back = 0 }
+            if (!narrow) for (r in Range.entries) Choice(r.title, r == range, 92) { range = r; back = 0 }
         }
+        if (narrow) Flow(8.dp) { for (r in Range.entries) Choice(r.title, r == range, 92) { range = r; back = 0 } }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn({ back++ }, Modifier.size(56.dp, 48.dp), icon = Icons.Left, label = "wcześniejszy okres", enabled = back < 400, pad = PaddingValues(0.dp))
             Txt(rangeText(range, back, ui.now.toLocalDate()), T.s20, modifier = Modifier.width(200.dp), lines = 1, align = TextAlign.Center)
             Btn({ back-- }, Modifier.size(56.dp, 48.dp), icon = Icons.Right, label = "późniejszy okres", enabled = back > 0, pad = PaddingValues(0.dp))
-            Box(Modifier.weight(1f))
-            if (given != null) for ((color, name) in listOf(C.Green to "Pobrana", C.Blue to "Oddana")) {
-                Box(Modifier.size(14.dp).background(color, RoundedCornerShape(4.dp)))
-                Txt(name, T.s16, lines = 1)
-                Box(Modifier.width(4.dp))
-            }
-            if (kinds.size > 1) for (k in kinds) Choice(k.title, k == kind, 150) { kind = k }
-            if (all?.phases.orEmpty().isNotEmpty() || phase != 0) {
-                Choice("Razem", phase == 0, 92) { phase = 0 }
-                for (n in 1..3) if (phase == n || n in all?.phases.orEmpty()) Choice("L$n", phase == n, 64) { phase = n }
-            }
+            if (!narrow) { Box(Modifier.weight(1f)); series() }
         }
+        if (narrow) Flow(8.dp) { series() }
         // na niskim ekranie maleje tylko wykres, zeby przyciski i podpisy zostaly widoczne
         Box(Modifier.weight(1f, fill = false).fillMaxWidth().height(380.dp), contentAlignment = Alignment.Center) {
             if (values != null && values.any { it != null }) Plot(ref, kind, range, data, values, given, ui.now, chosen) { chosen = it }
@@ -125,7 +130,7 @@ internal fun ChartBox(v: ChannelView, ref: CounterRef, ui: UiState, actions: Act
             Txt(
                 if (values != null && !data?.error.isNullOrEmpty()) data!!.error + " Wykres może być nieaktualny."
                 else "Dotknij wykresu, aby zobaczyć wartość. Historię zapisuje SUPLA Cloud co 10 minut.",
-                T.s16, if (values != null && !data?.error.isNullOrEmpty()) C.Orange else C.Mut, lines = 1,
+                T.s16, if (values != null && !data?.error.isNullOrEmpty()) C.Orange else C.Mut, lines = if (narrow) 2 else 1,
             )
         }
         Btn(close, Modifier.fillMaxWidth().height(52.dp), "Wróć", style = T.s24, bg = C.Acc, fg = C.OnAcc)

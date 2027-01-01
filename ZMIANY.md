@@ -1,5 +1,9 @@
 # Co się zmieniło
 
+## 0.17.0
+- **Telefon w pionie:** po obróceniu telefonu zakładki są na dole, boksy stoją jeden pod drugim, a ustawienia, terminy, kamery i okna mieszczą się na szerokość ekranu. W poziomie i na tabletach nic się nie zmienia.
+- Kolejność boksów w pionie wynika z układu w poziomie. Ich miejsce i wielkość zmienisz po obróceniu telefonu poziomo.
+
 ## 0.16.0
 - **Boksy dopasowują się do treści:** każdy ma taką wysokość, jakiej potrzebuje, a miejsce po niższym zajmują następne. Gdy sam ustawisz wysokość na jakiejś karcie, zostanie Twoja; „Dopasuj wysokość do treści” w menu boksu przywraca dopasowanie.
 - **Opłaty:** kafelek na ekranie Dom i pierwsze przypomnienie pojawiają się 7 dni przed terminem. Liczbę dni zmienisz w Integracje → Opłaty.

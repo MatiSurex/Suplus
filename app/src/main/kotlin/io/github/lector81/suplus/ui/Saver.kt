@@ -29,7 +29,8 @@ internal fun Saver(ui: UiState) = Box(Modifier.fillMaxSize().background(Color.Bl
     val today = ui.now.toLocalDate()
     val days = if (ui.settings.saver == 3) ui.weather?.days.orEmpty().filter { it.date >= today } else emptyList()
     val weather = ui.settings.saver >= 2
-    val size = if (days.isNotEmpty()) 180 else if (weather) 250 else 300
+    val narrow = LocalNarrow.current
+    val size = if (narrow) 170 else if (days.isNotEmpty()) 180 else if (weather) 250 else 300
     val m = ui.now.hour * 60 + ui.now.minute
     val n = unread(ui)
     if (n > 0) Row(Modifier.align(Alignment.TopEnd).padding(36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -41,12 +42,12 @@ internal fun Saver(ui: UiState) = Box(Modifier.fillMaxSize().background(Color.Bl
         Spacer(Modifier.height(12.dp))
         Txt("${DAYS[ui.now.dayOfWeek.value - 1]}, ${ui.now.dayOfMonth} ${MONTHS[ui.now.monthValue - 1]}", T.s36.copy(fontSize = (size / 7 + 4).sp, lineHeight = (size / 6 + 4).sp), C.Mut, lines = 1)
         if (weather) Line(ui)
-        if (days.isNotEmpty()) Row(Modifier.padding(top = 38.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (days.isNotEmpty()) Row(Modifier.padding(top = 38.dp), horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 14.dp)) {
             for (d in days.take(5)) Column(
-                Modifier.width(196.dp).background(Color(0xFF0E1419), RoundedCornerShape(20.dp)).padding(vertical = 18.dp),
+                Modifier.width(if (narrow) 96.dp else 196.dp).background(Color(0xFF0E1419), RoundedCornerShape(20.dp)).padding(vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Txt(if (d.date == today) "Dzisiaj" else DAYS[d.date.dayOfWeek.value - 1], T.s20, C.Mut, lines = 1)
+                Txt(if (d.date == today) (if (narrow) "Dziś" else "Dzisiaj") else if (narrow) listOf("pn", "wt", "śr", "cz", "pt", "so", "nd")[d.date.dayOfWeek.value - 1] else DAYS[d.date.dayOfWeek.value - 1], T.s20, C.Mut, lines = 1)
                 WeatherIcon(d.sky, true, Modifier.size(70.dp, 52.dp), Color(0xFF0E1419))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Txt("${d.high.roundToInt()}°", T.s24, lines = 1)
@@ -62,8 +63,10 @@ private fun Line(ui: UiState) {
     val o = outside(ui)
     val w = ui.weather
     if (ui.settings.city.isEmpty() && o.temp == null) return
-    Row(Modifier.padding(top = 34.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-        if (ui.settings.city.isNotEmpty()) Txt(ui.settings.city, T.s36.copy(fontSize = 40.sp), modifier = Modifier.widthIn(max = 520.dp), lines = 1)
+    val narrow = LocalNarrow.current
+    if (narrow && ui.settings.city.isNotEmpty()) Txt(ui.settings.city, T.s36, modifier = Modifier.padding(top = 34.dp).widthIn(max = 520.dp), lines = 1)
+    Row(Modifier.padding(top = if (narrow) 12.dp else 34.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
+        if (!narrow && ui.settings.city.isNotEmpty()) Txt(ui.settings.city, T.s36.copy(fontSize = 40.sp), modifier = Modifier.widthIn(max = 520.dp), lines = 1)
         if (o.text.isNotEmpty()) Txt(o.text, T.s24.copy(fontSize = 28.sp), C.Mut, lines = 1)
         if (w != null) WeatherIcon(w.sky, w.day, Modifier.size(80.dp, 60.dp), Color.Black)
         else if (o.temp != null) Icon(Icons.Thermo, null, Modifier.size(32.dp, 50.dp), tint = if (o.old == null) C.Blue else C.Mut)

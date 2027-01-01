@@ -1,5 +1,6 @@
 package io.github.lector81.suplus
 
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertIsNotEnabled
 import io.github.lector81.suplus.core.Paid
@@ -2376,5 +2377,48 @@ class EkranyTest {
         rule.onNodeWithText("Zapisz").performClick()
         assertEquals("192.168.1.50", ui().settings.pumpHost)
         shot("panel-pompa")
+    }
+
+    // ---- telefon w pionie ----
+    private val onPhone get() = withBills.copy(
+        settings = withBills.settings.copy(camHost = "192.168.1.1", camKey = "klucz", logoSeen = true, fixedPages = setOf("dom")), cameras = withCameras.cameras.let { it.copy(list = it.list.take(2)) },
+    )
+
+    @Test
+    @Config(qualifiers = "w411dp-h914dp-port-hdpi")
+    fun telefonPionowo() {
+        val said = ArrayList<String>()
+        val told = object : Actions by live { override fun say(text: String) { said += text } }
+        ui = onPhone
+        rule.setContent { PanelScreen(ui, told) }
+        shot("telefon-dom")
+        // boksy jeden pod drugim, kazdy na ekranie w calosci
+        val wide = rule.onRoot().fetchSemanticsNode().size.width
+        for (x in listOf("BRAMY", "TERMOSTATY", "ROLETY")) rule.onNodeWithText(x).fetchSemanticsNode().let { assertTrue("$x ${it.positionInRoot} ${it.size}", it.positionInRoot.x < wide / 8 && it.positionInRoot.x + it.size.width <= wide) }
+        rule.onNodeWithText("BRAMY").performScrollTo().performTouchInput { longClick() }
+        rule.onNodeWithText("Zmień wielkość i miejsce").performClick()
+        assertEquals(listOf("Żeby zmienić układ boksów, obróć telefon poziomo."), said)
+        rule.onNodeWithText("Bramy").assertIsDisplayed()                         // nadal zwykly ekran z paskiem
+        rule.onNodeWithText("Opłaty").performScrollTo().performClick()
+        rule.onNodeWithText("DO ZAPŁATY").assertIsDisplayed()
+        rule.onNodeWithText("Opłaty").assertIsDisplayed()
+        shot("telefon-oplaty")
+        rule.onNodeWithContentDescription("Ustawienia").performClick()
+        rule.onNodeWithText("Integracje").performClick()
+        shot("telefon-ustawienia")
+    }
+
+    /** Obrot telefonu nie zamyka otwartego formularza. */
+    @Test
+    fun obrotZostawiaFormularz() {
+        var tall by mutableStateOf(false)
+        ui = onPhone
+        rule.setContent { androidx.compose.foundation.layout.Box(if (tall) androidx.compose.ui.Modifier.requiredSize(400.dp, 780.dp) else androidx.compose.ui.Modifier.requiredSize(900.dp, 400.dp)) { PanelScreen(ui, live, Tab.BILLS) } }
+        rule.onNodeWithText("Prąd").performClick()
+        rule.onNodeWithText("RACHUNEK").assertExists()
+        tall = true
+        rule.waitForIdle()
+        rule.onNodeWithText("RACHUNEK").assertExists()
+        rule.onNodeWithText("Przeglądy").assertExists()
     }
 }

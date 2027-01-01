@@ -1,5 +1,7 @@
 package io.github.lector81.suplus.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.horizontalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -113,6 +115,48 @@ internal fun SideBar(ui: UiState, tab: Tab, room: Int, items: List<SideItem>, ed
     }
 }
 
+/** Wysokosc dolnego paska w pionie. */
+internal const val BAR = 80
+
+/** Dolny pasek na telefonie w pionie: logo i Dom stoja, reszta przewija sie na boki. Kolejnosc zmienia menu po przytrzymaniu. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun BottomBar(ui: UiState, tab: Tab, room: Int, items: List<SideItem>, editor: SideEditor, actions: Actions, modifier: Modifier, onTab: (Tab, Int) -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    val scroll = rememberScrollState()
+    val cell = with(LocalDensity.current) { 88.dp.toPx() }
+    // wybrana zakladka jest zawsze widoczna, takze gdy otworzyl ja kafelek
+    LaunchedEffect(tab, room, items.size) {
+        val i = items.indexOfFirst { it.tab == tab && (it.room == null || it.room.id == room) }
+        if (i >= 0 && (i * cell < scroll.value || (i + 1) * cell > scroll.value + scroll.viewportSize)) scroll.animateScrollTo(((i + 0.5f) * cell - scroll.viewportSize / 2).toInt().coerceAtLeast(0))
+    }
+    Column(modifier.fillMaxWidth().height(BAR.dp).background(C.Side)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF222C33)))
+        Row(Modifier.fillMaxWidth().weight(1f).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Image(
+                painterResource(R.drawable.logo), null,
+                Modifier.size(50.dp).ring(shape).then(if (tab == Tab.PANEL) Modifier.border(3.dp, C.Green, shape) else Modifier).clip(shape)
+                    .clickable(role = Role.Tab, onClickLabel = "ustawienia") { onTab(Tab.PANEL, 0) }.semantics { contentDescription = "Ustawienia" },
+            )
+            Spacer(Modifier.width(8.dp))
+            SideTab(Icons.Home, Tab.HOME.title, tab == Tab.HOME, 66, Modifier.ring(shape).clip(shape).clickable(role = Role.Tab) { onTab(Tab.HOME, 0) })
+            Box(Modifier.padding(horizontal = 4.dp).size(2.dp, 44.dp).background(C.Btn))
+            Row(Modifier.weight(1f).horizontalScroll(scroll), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (x in items) key(x.key) {
+                    var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
+                    SideTab(
+                        x.icon(ui.settings.sideIcons), x.name, tab == x.tab && (x.room == null || x.room.id == room), 66,
+                        Modifier.onGloballyPositioned { place = it }.ring(shape).clip(shape).combinedClickable(role = Role.Tab, onLongClickLabel = "zmień ikonę lub kolejność", onLongClick = {
+                            if (ui.settings.layoutLock) actions.say("Układ jest zablokowany. Odblokujesz go w Panel → Wygląd.")
+                            else editor.menu = place?.let { c -> editor.root?.localPositionOf(c, Offset.Zero) } to x.key
+                        }) { onTab(x.tab, x.room?.id ?: 0) },
+                    )
+                }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SideList(ui: UiState, tab: Tab, room: Int, items: List<SideItem>, high: Int, gap: Int, editor: SideEditor, actions: Actions, onTab: (Tab, Int) -> Unit, modifier: Modifier) = BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -184,6 +228,7 @@ private fun SideTab(icon: ImageVector, name: String, on: Boolean, high: Int, mod
 /** Okna paska: menu ikony, baza ikon, koniec zmiany kolejnosci i jednorazowa podpowiedz o logo. */
 @Composable
 internal fun SideDialogs(ui: UiState, items: List<SideItem>, tab: Tab, editor: SideEditor, actions: Actions) {
+    val narrow = LocalNarrow.current
     val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
     editor.menu?.let { (at, k) ->
         val i = items.indexOfFirst { it.key == k }
@@ -193,12 +238,13 @@ internal fun SideDialogs(ui: UiState, items: List<SideItem>, tab: Tab, editor: S
             at,
             listOfNotNull(
                 Entry(Icons.Pen, "Zmień ikonę") { editor.icon = k },
-                Entry(Icons.UpDown, "Zmień kolejność") { editor.sorting = true }.takeIf { !keys },
-                Entry(Icons.Up, "Wyżej") { move(-1) }.takeIf { keys && i > 0 },
-                Entry(Icons.Down, "Niżej") { move(1) }.takeIf { keys && i < items.size - 1 },
+                Entry(Icons.UpDown, "Zmień kolejność") { editor.sorting = true }.takeIf { !keys && !narrow },
+                Entry(if (narrow) Icons.Left else Icons.Up, if (narrow) "W lewo" else "Wyżej") { move(-1) }.takeIf { (keys || narrow) && i > 0 },
+                Entry(if (narrow) Icons.Right else Icons.Down, if (narrow) "W prawo" else "Niżej") { move(1) }.takeIf { (keys || narrow) && i < items.size - 1 },
             ),
         ) { editor.menu = null }
     }
+    if (narrow) editor.sorting = false
     BackHandler(editor.sorting) { editor.sorting = false }
     if (editor.sorting) Column(
         Modifier.padding(start = 108.dp, top = 148.dp).width(330.dp).background(Color(0xFF223039), RoundedCornerShape(18.dp)).border(1.dp, Color(0xFF3A4953), RoundedCornerShape(18.dp)).keepTaps().padding(18.dp),
@@ -218,12 +264,12 @@ internal fun SideDialogs(ui: UiState, items: List<SideItem>, tab: Tab, editor: S
     }
     if (!ui.settings.logoSeen && tab != Tab.PANEL) {
         val shape = RoundedCornerShape(16.dp)
-        Row(
-            Modifier.padding(start = 92.dp, top = 16.dp).shadow(12.dp, shape).background(C.Acc, shape).clip(shape).clickable { actions.change { it.copy(logoSeen = true) } }.padding(horizontal = 16.dp, vertical = 14.dp),
+        Box(Modifier.fillMaxSize(), contentAlignment = if (narrow) Alignment.BottomStart else Alignment.TopStart) { Row(
+            (if (narrow) Modifier.padding(start = 12.dp, bottom = (BAR + 10).dp) else Modifier.padding(start = 92.dp, top = 16.dp)).shadow(12.dp, shape).background(C.Acc, shape).clip(shape).clickable { actions.change { it.copy(logoSeen = true) } }.padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Left, null, Modifier.size(20.dp), tint = C.OnAcc)
+            Icon(if (narrow) Icons.Down else Icons.Left, null, Modifier.size(20.dp), tint = C.OnAcc)
             Txt("Ustawienia są pod logo", T.s20, C.OnAcc, lines = 1)
-        }
+        } }
     }
 }

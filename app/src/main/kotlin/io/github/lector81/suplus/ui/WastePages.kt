@@ -105,15 +105,23 @@ internal fun WastePage(ui: UiState) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (days.isEmpty()) return@Column Card("WYWÓZ ŚMIECI") { Txt(OVER, T.s20, C.Orange) }
         val (day, kinds) = days[0]
+        val narrow = LocalNarrow.current
+        val big = if (narrow) T.s24 else T.s36
         Card("NAJBLIŻSZY WYWÓZ") {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Txt(dayText(day).replaceFirstChar { it.uppercase() }, T.s36, modifier = Modifier.weight(1f), lines = 1)
-                Txt(inDays(day, today), T.s36, if (day == today) C.Green else C.Fg, lines = 1)
+                Txt(dayText(day).replaceFirstChar { it.uppercase() }, big, modifier = Modifier.weight(1f), lines = 1)
+                Txt(inDays(day, today), big, if (day == today) C.Green else C.Fg, lines = 1)
             }
-            Names(kinds, T.s24)
+            Names(kinds, if (narrow) T.s20 else T.s24)
         }
         if (days.size > 1) Card("NASTĘPNE") {
-            for ((d, l) in days.drop(1)) Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            for ((d, l) in days.drop(1)) if (narrow) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Txt(dayText(d), T.s20, lines = 1)
+                    Names(l, T.s16)
+                }
+                Txt(inDays(d, today), T.s16, C.Mut, lines = 1)
+            } else Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Txt(dayText(d), T.s20, modifier = Modifier.width(290.dp), lines = 1)
                 Names(l, T.s20, Modifier.weight(1f))
                 Txt(inDays(d, today), T.s16, C.Mut, lines = 1)

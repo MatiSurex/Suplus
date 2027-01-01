@@ -115,13 +115,14 @@ fun SettingsScreen(ui: UiState, actions: Actions, start: Page, onPick: () -> Uni
     Column(Modifier.fillMaxSize().imePadding(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         val group = PageGroup.entries.first { page in it.pages }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (g in PageGroup.entries) Btn(
-                    { if (g != group) page = g.pages[0] }, Modifier.weight(1f).height(52.dp), g.title, style = T.s20,
+            val narrow = LocalNarrow.current
+            for (row in PageGroup.entries.chunked(if (narrow) 3 else 6)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (g in row) Btn(
+                    { if (g != group) page = g.pages[0] }, Modifier.weight(1f).height(if (narrow) 46.dp else 52.dp), g.title, style = T.s20,
                     bg = if (g == group) C.Acc else C.Card, fg = if (g == group) C.OnAcc else C.Fg,
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Flow(10.dp) {
                 for (p in group.pages) if (p != Page.BATTERY || ui.battery != null) Btn(
                     { page = p }, Modifier.height(42.dp).then(if (p == page) Modifier.border(2.dp, C.Acc, RoundedCornerShape(12.dp)) else Modifier), p.title, style = T.s16,
                     bg = if (p == page) C.Btn else C.Card, fg = if (p == page) C.Fg else C.Mut, pad = PaddingValues(horizontal = 16.dp),
@@ -162,7 +163,13 @@ internal fun Card(title: String, content: @Composable ColumnScope.() -> Unit) =
 
 @Composable
 internal fun Line(title: String, hint: String = "", content: @Composable () -> Unit) =
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    if (LocalNarrow.current) NarrowLine({
+        Column {
+            Txt(title, T.s20)
+            if (hint.isNotEmpty()) Txt(hint, T.s16, C.Mut)
+        }
+    }, content)
+    else Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {
             Txt(title, T.s20)
             if (hint.isNotEmpty()) Txt(hint, T.s16, C.Mut)

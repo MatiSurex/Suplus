@@ -67,7 +67,7 @@ internal fun CamerasPage(ui: UiState, actions: Actions, live: Boolean, open: (St
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (c.error.isNotEmpty()) ConsoleError(ui, actions)
         if (c.list.isEmpty() && c.error.isEmpty()) Txt("Czekam na kamery z konsoli UniFi...", T.s24, C.Mut, Modifier.padding(20.dp))
-        val columns = if (c.list.size == 1) 1 else if (c.list.size <= 4) 2 else 3
+        val columns = if (c.list.size == 1 || LocalNarrow.current) 1 else if (c.list.size <= 4) 2 else 3
         for (row in camerasOf(ui).chunked(columns)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             for (x in row) CameraTile(x, c.shots[x.id], ui, live, Modifier.weight(1f)) { open(x.id) }
             repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -240,8 +240,8 @@ internal fun PumpPage(ui: UiState, actions: Actions) {
             }
             if (p.alarm != 0) Txt("Alarm ${p.alarm}", T.s24, C.Red, lines = 1)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Halves(16.dp, 1f, {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Card("TEMPERATURY") {
                     Reading("Na zewnątrz", degrees(p[NibeReg.OUTDOOR]))
                     if (p.raw[NibeReg.ROOM] != null) Reading("W domu", degrees(p[NibeReg.ROOM]))
@@ -257,7 +257,8 @@ internal fun PumpPage(ui: UiState, actions: Actions) {
                     Reading("Stopniominuty", p[NibeReg.DEGREE_MINUTES]?.let { fmt("%.0f", it) } ?: "—")
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        }, {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Card("OGRZEWANIE") { if (p.byRoom) Target("Temperatura w domu", NibeReg.ROOM_TARGET, 5, p, actions) { degrees(it / 10.0) } else Target("Przesunięcie krzywej", NibeReg.HEAT_OFFSET, 1, p, actions) { if (it > 0) "+$it" else "$it" } }
                 Card("CIEPŁA WODA") {
                     Txt("Tryb", T.s20)
@@ -267,7 +268,7 @@ internal fun PumpPage(ui: UiState, actions: Actions) {
                     Picks(NibeReg.LUX, listOf(0 to "Wyłącz", 1 to "3 h", 2 to "6 h", 3 to "12 h", 4 to "Jednorazowo"), p, actions)
                 }
             }
-        }
+        })
     }
 }
 

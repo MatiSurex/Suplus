@@ -44,4 +44,12 @@ class FitTest {
         val out = Boxes.fit(all) { if (it.id == 2) 2 else if (it.id == 1) 6 else it.h }.associate { it.title to listOf(it.x, it.y, it.h) }
         assertEquals(mapOf("A" to listOf(0, 0, 6), "B" to listOf(2, 0, 2), "C" to listOf(0, 6, 3), "D" to listOf(2, 2, 3)), out)
     }
+
+    /** Pion: szerokie na cala szerokosc, waskie parami, samotny waski rosnie, kamery po dwie w rzedzie. */
+    @Test
+    fun dwieKolumnyWPionie() {
+        val cams = listOf(BoxItem(ItemKind.CAMERAS, 4))
+        val all = listOf(HomeBox(9, "K", 0, 0, 4, 3, cams), HomeBox(1, "A", 0, 3, 2, 5), HomeBox(2, "B", 2, 3, 1, 2), HomeBox(3, "C", 3, 3, 1, 4), HomeBox(4, "D", 0, 8, 1, 2), HomeBox(5, "E", 1, 8, 3, 2))
+        assertEquals(listOf("K 0 0 2 6", "A 0 1 2 5", "B 0 2 1 2", "C 1 2 1 4", "D 0 3 2 2", "E 0 4 2 2"), Boxes.narrow(all).map { "${it.title} ${it.x} ${it.y} ${it.w} ${it.h}" })
+    }
 }

@@ -118,7 +118,12 @@ internal class Entry(val icon: ImageVector, val text: String, val action: () -> 
 
 /** Co jest teraz otwarte przy ukladaniu ekranu glownego. */
 internal class HomeEditor {
-    var editing by mutableStateOf(false)                     // widac siatke, boksy mozna przesuwac
+    private var edit by mutableStateOf(false)
+    var editing: Boolean                                     // widac siatke, boksy mozna przesuwac
+        get() = edit
+        set(v) { if (v && narrow) refuse() else edit = v }
+    var narrow = false                                       // w pionie nie ma siatki: uklad zmienia sie poziomo
+    var refuse: () -> Unit = {}
     var selected by mutableStateOf(0)
     var menu by mutableStateOf<Pair<Offset?, Int>?>(null)    // menu: miejsce na ekranie i boks (0 = puste miejsce)
     var cell by mutableStateOf(0 to 0)                       // pole siatki pod palcem
@@ -358,8 +363,9 @@ private fun LooseBoxes(boxes: List<HomeBox>, unit: Float, ui: UiState, groups: L
     for (b in boxes) key(b.id) {
         val w = (b.w * unit).toInt() - GAP
         val n = if (b.cameras == null) 0 else camerasForHome(ui).size
+        val two = if (n == 1) 1 else 2
         // kamery maja proporcje 16:9, a boks bez tresci swoja wysokosc z siatki
-        val high = if (n in 1..b.w) (w - 2 * PAD - 12 * (n - 1)) / n * 9 / 16 + 72 else if (n > 0 || shownItems(ui, b, groups, page.compact).isEmpty()) b.h * Boxes.PITCH - GAP else null
+        val high = if (LocalNarrow.current && n > 0) ((minOf(n, camerasIn(b)) + two - 1) / two).let { r -> r * ((w - 2 * PAD - 12 * (two - 1)) / two * 9 / 16) + (r - 1) * 12 + 72 } else if (n in 1..b.w) (w - 2 * PAD - 12 * (n - 1)) / n * 9 / 16 + 72 else if (n > 0 || shownItems(ui, b, groups, page.compact).isEmpty()) b.h * Boxes.PITCH - GAP else null
         Box(if (high != null) Modifier.height(high.dp) else Modifier) {
             BoxCard(b, w, ui, groups, page, env, editor, cameras, loose = high == null)
             if (b.items.isEmpty() && !ui.settings.layoutLock) Btn({ editor.pick = b.id }, Modifier.align(Alignment.Center).padding(top = 30.dp).height(48.dp), "Dodaj kanały", style = T.s16)
@@ -417,7 +423,9 @@ internal fun countText(n: Int) = "$n " + if (n == 1) "kanał" else if (n % 10 in
 @Composable
 private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEditor, cameras: CameraSlot?, head: (@Composable () -> Unit)?) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val view = maxHeight
-    val unit = (maxWidth.value + GAP) / Boxes.COLUMNS
+    val narrow = LocalNarrow.current
+    val isNarrow by rememberUpdatedState(narrow)
+    val unit = (maxWidth.value + GAP) / if (narrow) 2 else Boxes.COLUMNS
     val groups = groupsOf(ui)
     val boxes = remember(ui.channels, ui.scenes, ui.groups, ui.settings, ui.hidden, ui.cameras.list, page) { boxesOf(ui, page) }
     val own = ui.settings.layout(page) != null
@@ -440,7 +448,7 @@ private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEdit
         return@BoxWithConstraints
     }
     val shown = drag?.now ?: boxes
-    val loose = !editor.editing && !fixed(ui.settings, page)
+    val loose = !editor.editing && (narrow || !fixed(ui.settings, page))
     val isLoose by rememberUpdatedState(loose)
     val spots = remember { HashMap<Int, IntRange>() }
     // wybrany boks ma byc widoczny takze wtedy, gdy przesuwaja go przyciski
@@ -458,6 +466,7 @@ private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEdit
                 .pointerInput(unit) {
                     /** Pole pod palcem, gdy boksy stoja wedlug tresci: tuz pod najblizszym boksem wyzej. null = na boksie. */
                     fun looseCell(o: Offset): Pair<Int, Int>? {
+                        if (isNarrow) return if (spots.values.any { o.y.toInt() in it }) null else 0 to Boxes.rows(now)
                         val x = (o.x.toDp().value / unit).toInt().coerceIn(0, Boxes.COLUMNS - 1)
                         val column = now.filter { x in it.x until it.right }
                         if (column.any { b -> spots[b.id]?.let { o.y.toInt() in it } == true }) return null
@@ -483,7 +492,7 @@ private fun HomeBoxes(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeEdit
                         drawRoundRect(line, Offset((x * unit).dp.toPx(), (y * Boxes.PITCH).dp.toPx()), Size((unit - GAP).dp.toPx(), (Boxes.PITCH - GAP).dp.toPx()), CornerRadius(12.dp.toPx()), style = dash)
                 },
         ) {
-            if (loose) return@Box LooseBoxes(boxes, unit, ui, groups, page, env, editor, cameras, spots)
+            if (loose) return@Box LooseBoxes(if (narrow) remember(boxes) { Boxes.narrow(boxes) } else boxes, unit, ui, groups, page, env, editor, cameras, spots)
             fun left(b: HomeBox) = (b.x * unit).dp
             fun top(b: HomeBox) = (b.y * Boxes.PITCH).dp
             fun wide(b: HomeBox) = (b.w * unit - GAP).dp
@@ -563,9 +572,9 @@ private fun newBox(ui: UiState, page: BoxPage, actions: Actions, editor: HomeEdi
     val (x, y) = editor.cell
     val all = Boxes.add(boxesOf(ui, page), x, y, "NOWY BOKS")
     actions.change { it.withLayout(page, all) }
-    editor.selected = all.maxOf { it.id }
-    editor.editing = true
-    editor.rename = editor.selected
+    val id = all.maxOf { it.id }
+    if (!editor.narrow) { editor.selected = id; editor.editing = true }
+    editor.rename = id
 }
 
 /** Gorny pasek podczas ukladania: strzalki i wielkosc wybranego boksu, takze dla pilota. */
@@ -648,10 +657,11 @@ internal fun HomeDialogs(ui: UiState, page: BoxPage, env: TileEnv, editor: HomeE
         val list = b?.let { shownItems(ui, it, groups, page.compact) } ?: emptyList()
         if (b == null || list.isEmpty()) editor.full = null
         else Shade({ editor.full = null }) {
+            val inner = if (LocalNarrow.current) NARROW.toInt() - 76 else 824
             Column(Modifier.width(880.dp).background(C.Card, RoundedCornerShape(28.dp)).keepTaps().padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Txt(b.title.ifEmpty { "Boks" }, T.s24, lines = 1)
                 Column(Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState())) {
-                    for ((i, l) in linesOf(list, 824, env.settings, env.main, b).withIndex()) { if (i > 0) Spacer(Modifier.height(l.gap.dp)); LineRow(l, 824, ui, env, b) }
+                    for ((i, l) in linesOf(list, inner, env.settings, env.main, b).withIndex()) { if (i > 0) Spacer(Modifier.height(l.gap.dp)); LineRow(l, inner, ui, env, b) }
                 }
                 Btn({ editor.full = null }, Modifier.fillMaxWidth().height(52.dp), "Zamknij", style = T.s20)
             }

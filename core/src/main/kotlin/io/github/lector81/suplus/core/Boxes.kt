@@ -116,6 +116,23 @@ object Boxes {
         return tidy(placed)
     }
 
+    /** Ten sam uklad w dwoch kolumnach na telefon w pionie: szerokie boksy na cala szerokosc, waskie parami. Wiersz to juz tylko kolejnosc. */
+    fun narrow(all: List<HomeBox>): List<HomeBox> {
+        val out = ArrayList<HomeBox>()
+        var y = 0
+        var half: HomeBox? = null
+        fun flush() { half?.let { out += it.copy(x = 0, y = y++, w = 2) }; half = null }
+        for (b in all.sortedWith(compareBy({ it.y }, { it.x }))) {
+            val h = half
+            if (b.cameras != null) { flush(); out += b.copy(x = 0, y = y++, w = 2, h = (b.w * maxOf(1, b.h / CAMERA_H) + 1) / 2 * CAMERA_H) }
+            else if (b.w > 1) { flush(); out += b.copy(x = 0, y = y++, w = 2) }
+            else if (h == null) half = b
+            else { out += h.copy(x = 0, y = y); out += b.copy(x = 1, y = y++); half = null }
+        }
+        flush()
+        return out
+    }
+
     fun nextId(all: List<HomeBox>) = (all.maxOfOrNull { it.id } ?: 0) + 1
 
     /** Nowy boks w cwiartce szerokosci, w wolnym miejscu przy wskazanym polu. */
