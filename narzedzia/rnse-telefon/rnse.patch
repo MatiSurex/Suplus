@@ -1,6 +1,73 @@
 --- a/src/web.rs
 +++ b/src/web.rs
-@@ -215,7 +215,8 @@
+@@ -57,6 +57,8 @@
+     note: String,
+     base_ms: f64,
+     text: Vec<u8>,
++    /// A user language pack (`language.pak`), if the page gave one.
++    language: Vec<u8>,
+ }
+ 
+ static mut STATE: Option<State> = None;
+@@ -83,6 +85,7 @@
+             note: String::new(),
+             base_ms: 0.0,
+             text: vec![0; 65536],
++            language: Vec::new(),
+         })
+     }
+ }
+@@ -173,6 +176,35 @@
+     say(&list)
+ }
+ 
++/// Take a user language pack, a block of 128 KiB for each kind of
++/// hardware that begins with its project code; the next start has it
++/// installed.  The result is the language's name in the text buffer.
++///
++/// # Safety
++/// `ptr` must come from `rnse_alloc(len)` and hold `len` bytes.
++#[no_mangle]
++pub unsafe extern "C" fn rnse_language(ptr: *mut u8, len: u32) -> i32 {
++    let pack = Vec::from_raw_parts(ptr, len as usize, len as usize);
++    let Some(block) = pack.chunks_exact(LANGUAGE_BLOCK).find(|b| b.starts_with(b"V574\x00\x01\x00\x01")) else {
++        return fail("no language for this hardware in the file");
++    };
++    let name: String = block[16..48].iter().take_while(|&&b| b != 0).map(|&b| b as char).collect();
++    state().language = block.to_vec();
++    say(&name)
++}
++
++const LANGUAGE_BLOCK: usize = 0x2_0000;
++/// Where the software from index 0300 on keeps the pack (193, Europe).
++const LANGUAGE_AT: u32 = 0x01b2_0000;
++
++/// Does this OS look for a language pack there?  Its start-up code has
++/// the address and the two words it compares in a row.
++fn takes_language(osm: &[u8]) -> bool {
++    let mut want = LANGUAGE_AT.to_be_bytes().to_vec();
++    want.extend_from_slice(b"V574\x00\x01\x00\x01");
++    osm.windows(want.len()).any(|w| w == want)
++}
++
+ fn build(s: &mut State) -> Result<Machine, String> {
+     let get = |k: &str| s.settings.get(k).map(String::as_str).filter(|v| !v.is_empty());
+     let name = get("variant").ok_or("no variant chosen")?;
+@@ -201,6 +233,13 @@
+         if let Some(serial) = get("serial") {
+             m.set_serial(&serial.to_uppercase())?;
+         }
++        if !s.language.is_empty() {
++            if !v.module("OSM").is_some_and(|osm| takes_language(&osm.data)) {
++                return Err("this software takes no language pack".into());
++            }
++            let at = LANGUAGE_AT as usize;
++            m.board.flash[at..at + LANGUAGE_BLOCK].copy_from_slice(&s.language);
++        }
+         let found = v.module("OSM").and_then(Machine::find_gps_getter);
+         let fix = match get("gps") {
+             Some("none") => None,
+@@ -215,7 +254,8 @@
          let car_type = get("cartype").map(|t| t.parse::<u8>().map_err(|_| format!("{} is not a car type", t))).transpose()?;
          if model == crate::board::Model::Rnse193 {
              if let Some(t) = car_type.or(drive.as_ref().map(|_| 5)) {
@@ -10,7 +77,7 @@
              }
              m.drive = drive;
          }
-@@ -323,7 +324,8 @@
+@@ -323,7 +363,8 @@
  }
  
  /// An event from the page: `key NAME 0|1`, `knob NAME DELTA`,
@@ -20,7 +87,7 @@
  #[no_mangle]
  pub extern "C" fn rnse_input(len: u32) -> i32 {
      let text = heard(len);
-@@ -360,6 +362,23 @@
+@@ -360,6 +401,23 @@
              m.atapi().insert_disc(disc);
              s.note = if s.disc_in { "disc inserted".into() } else { "disc removed".into() };
          }
@@ -44,7 +111,7 @@
          _ => return fail(format!("not an event: {}", text)),
      }
      0
-@@ -382,12 +401,13 @@
+@@ -382,12 +440,13 @@
      let s = state();
      let display = s.machine.as_ref().map_or(1023, |m| m.display_pos());
      let json = format!(
@@ -90,3 +157,16 @@
          Ok(())
      }
  
+@@ -1701,7 +1714,11 @@
+                 for p in [regs[4], regs[5], regs[6]] {
+                     self.poke32(p, 0);
+                 }
+-                9
++                // A 9 makes the OS clear all RAM, and with it the mark that
++                // index 0793's start-up sets for a good user language pack.
++                // A 192's ROM answers 0 after a reset (above); taken to be
++                // the same here.
++                0
+             }
+             // The DMA controller, for the 192's drive: master enable,
+             // a channel's addresses and count, its control register.

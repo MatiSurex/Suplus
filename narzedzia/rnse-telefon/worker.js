@@ -26,8 +26,10 @@ const tell = (s) => {
 };
 const check = (r) => { if (r < 0) throw new Error(text()); return r; };
 
-async function load() {
-  if (x) return;
+// Jedno wczytanie na wszystkie wiadomości: dwa pliki mogą przyjść naraz.
+let loading = null;
+const load = () => loading ||= start().catch((e) => { loading = null; throw e; });
+async function start() {
   const answer = await fetch("rnse.wasm");
   if (!answer.ok) throw new Error("nie udało się pobrać emulatora (rnse.wasm)");
   const { instance } = await WebAssembly.instantiate(await answer.arrayBuffer(), { env });
@@ -56,6 +58,17 @@ function input(t) {
 }
 function release() {
   for (let i = releases.length - 1; i >= 0; i--) if (x.rnse_ms() >= releases[i][0]) check(x.rnse_input(tell(releases.splice(i, 1)[0][1])));
+}
+
+// Po starcie wybiera w radiu wgrany język: SETUP, Settings, Menüsprache, ostatnia pozycja, OK.
+let language = false;
+function chooseLanguage() {
+  releases.length = 0;
+  if (!language) return;
+  const t = x.rnse_ms(), key = (name, at) => releases.push([t + at, `key ${name} 1`], [t + at + 200, `key ${name} 0`]);
+  key("SETUP", 36000); key("SOFT_TR", 39000); key("SELECT", 41500);
+  for (let i = 0; i < 7; i++) releases.push([t + 43500 + i * 400, "knob main 1"]);
+  key("SELECT", 47200);
 }
 
 function resync() {
@@ -106,19 +119,28 @@ onmessage = async (e) => {
   try {
     await load();
     if (m.type === "firmware") {
-      if (m.file.size > 400 << 20) throw new Error("Ten plik jest za duży na płytę z oprogramowaniem. Mapę wybierz w kroku 2.");
+      if (m.file.size > 400 << 20) throw new Error("Ten plik jest za duży na płytę z oprogramowaniem. Mapę wybierz w kroku 3.");
       const bytes = new Uint8Array(reader.readAsArrayBuffer(m.file));
       const p = x.rnse_alloc(bytes.length);
       new Uint8Array(memory.buffer, p, bytes.length).set(bytes);
       if (x.rnse_firmware(p, bytes.length) < 0) throw new Error("To nie jest płyta z oprogramowaniem RNS-E. Potrzebny jest plik .iso z aktualizacją (albo .zip z takim plikiem).");
       const variants = text().trim().split("\n").map((l) => { const [name, version, model] = l.split(" "); return { name, version, model }; });
       postMessage({ type: "variants", variants });
+    } else if (m.type === "language") {
+      const bytes = new Uint8Array(reader.readAsArrayBuffer(m.file));
+      if (bytes.length > 4 << 20) throw new Error("To nie jest paczka językowa.");
+      const p = x.rnse_alloc(bytes.length);
+      new Uint8Array(memory.buffer, p, bytes.length).set(bytes);
+      if (x.rnse_language(p, bytes.length) < 0) throw new Error("To nie jest paczka językowa dla tego radia. Potrzebny jest plik language.pak albo .zip z tym plikiem.");
+      language = true;
+      postMessage({ type: "language", name: text() });
     } else if (m.type === "boot") {
       nav = m.nav;
       let settings = "";
       for (const [k, v] of Object.entries(m.settings)) settings += `${k}=${v}\n`;
       if (nav) settings += `nav=1\nnavlen=${nav.size}\n`;
-      check(x.rnse_boot(tell(settings)));
+      if (x.rnse_boot(tell(settings)) < 0) throw new Error(/takes no language/.test(text()) ? "To oprogramowanie nie obsługuje paczek językowych. Potrzebna jest wersja 0300 lub nowsza i radio 193." : text());
+      chooseLanguage();
       resync();
       postMessage({ type: "started" });
       if (!running) { running = true; tick(); }
@@ -129,7 +151,7 @@ onmessage = async (e) => {
       if (was && !paused) { resync(); tick(); }
     } else if (m.type === "input") {
       input(m.text);
-      if (m.text === "reset") resync();
+      if (m.text === "reset") { resync(); chooseLanguage(); }
     }
   } catch (err) {
     postMessage({ type: "error", message: err.message });

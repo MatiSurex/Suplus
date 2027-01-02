@@ -31,3 +31,13 @@ Uruchomienie u siebie: `python3 -m http.server` w tym katalogu. Bez `mapa_lodz.j
 - Emulator nie odtwarza głosu nawigacji podczas jazdy. Zakładka „Głos” odtwarza nagrania prosto z płyty.
 - Sterowania głosem (SDS) nie da się tu sprawdzić.
 - Dobry wynik tutaj nie jest dowodem, że coś zadziała w prawdziwym radiu.
+
+## Polskie menu
+
+Strona przyjmuje paczkę językową pcbbc (`LanguagePack_pl.zip` z <https://rnse.pcbbc.co.uk/lang-pack.php>; nie ma jej w repozytorium).
+Wpisuje ją tam, gdzie robi to radio (`0x01b20000`, 128 KB; w pliku drugi blok, `V574`), i po starcie wybiera język w SETUP.
+Działa dla europejskich 193 z oprogramowaniem od 0300. Procedura instalacji z karty SD została sprawdzona osobno:
+w kopii testowej oprogramowania zmieniono tylko slot karty, bo emulator nie obsługuje slotu SD1.
+
+Poprawka w `rnse.patch`: usługa 6 zastępczego boot ROM-u dla 193 zwraca 0 zamiast 9. Przy 9 radio czyści pamięć i gubi znacznik wgranego języka.
+Wartość 0 zmierzono tylko na 192; dla 193 to założenie.

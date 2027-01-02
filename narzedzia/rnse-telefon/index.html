@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Emulator RNS-E</title>
-<meta name="claude:search" content="Emulator radia z nawigacją RNS-E na telefon. Uruchamia prawdziwe oprogramowanie radia z pliku ISO wybranego przez użytkownika, z ekranem, pokrętłem i przyciskami dotykowymi. Ma testową mapę Łodzi, symulację jazdy i odsłuch polskich komunikatów nawigacji. Ciemny panel z czerwonym podświetleniem.">
+<meta name="claude:search" content="Emulator radia z nawigacją RNS-E na telefon. Uruchamia prawdziwe oprogramowanie radia z pliku ISO wybranego przez użytkownika, z ekranem, pokrętłem i przyciskami dotykowymi. Przyjmuje paczkę językową, np. polskie menu. Ma testową mapę Łodzi, symulację jazdy i odsłuch polskich komunikatów nawigacji. Ciemny panel z czerwonym podświetleniem.">
 <style>
 body{color-scheme:dark;margin:0;background:#121011;color:#efe9e7;font:16px/1.5 "Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
 *{box-sizing:border-box;min-width:0}
@@ -80,7 +80,11 @@ footer{color:#b9adab;font-size:13px;margin-top:30px}
     <p class="hint">Radio z Seata Exeo: VB48.</p>
   </div>
 
-  <h2>2. Mapa</h2>
+  <h2>2. Język menu</h2>
+  <input type="file" id="lang" aria-label="Plik z paczką językową">
+  <p class="hint" id="langinfo">Nieobowiązkowe. Po polsku: pobierz „Polish” ze strony <a href="https://rnse.pcbbc.co.uk/lang-pack.php">paczek językowych pcbbc</a> i wybierz tu ten plik <b>.zip</b>. Radio samo przełączy się na ten język.</p>
+
+  <h2>3. Mapa</h2>
   <div class="pick">
     <label><input type="radio" name="map" id="map-demo" value="demo" checked> Testowa Łódź z polskim głosem</label>
     <label><input type="radio" name="map" id="map-own" value="own"> Własna płyta z mapą (.iso)</label>
@@ -186,26 +190,31 @@ const db = (mode, run) => new Promise((ok, no) => {
   };
 });
 
-/* ---------- ZIP: wyciąga z niego największy plik .iso lub .kwi ---------- */
-async function unzip(file) {
+/* ---------- ZIP: wyciąga z niego największy plik o pasującej nazwie ---------- */
+async function unzip(file, want = /\.(iso|kwi)$/i, what = ".iso") {
   const tailAt = Math.max(0, file.size - 66000), tail = new DataView(await file.slice(tailAt).arrayBuffer());
   let e = tail.byteLength - 22;
   while (e >= 0 && tail.getUint32(e, true) !== 0x06054b50) e--;
-  if (e < 0) throw new Error("Nie umiem otworzyć tego pliku .zip. Rozpakuj go i wybierz plik .iso.");
+  if (e < 0) throw new Error("Nie umiem otworzyć tego pliku .zip. Rozpakuj go i wybierz plik " + what + ".");
   const at = tail.getUint32(e + 16, true), size = tail.getUint32(e + 12, true);
   const dir = new DataView(await file.slice(at, at + size).arrayBuffer());
   let best = null;
   for (let p = 0; p + 46 <= dir.byteLength && dir.getUint32(p, true) === 0x02014b50;) {
     const n = dir.getUint16(p + 28, true), name = new TextDecoder().decode(new Uint8Array(dir.buffer, p + 46, n));
     const f = { name, how: dir.getUint16(p + 10, true), packed: dir.getUint32(p + 20, true), full: dir.getUint32(p + 24, true), at: dir.getUint32(p + 42, true) };
-    if (/\.(iso|kwi)$/i.test(name) && (!best || f.full > best.full)) best = f;
+    // ZIP64: pola równe ffffffff mają prawdziwą wartość w dodatku nr 1
+    for (let q = p + 46 + n, end = q + dir.getUint16(p + 30, true); q + 4 <= end; q += 4 + dir.getUint16(q + 2, true)) if (dir.getUint16(q, true) === 1) {
+      let r = q + 4;
+      for (const k of ["full", "packed", "at"]) if (f[k] === 0xffffffff) { f[k] = Number(dir.getBigUint64(r, true)); r += 8; }
+    }
+    if (want.test(name) && (!best || f.full > best.full)) best = f;
     p += 46 + n + dir.getUint16(p + 30, true) + dir.getUint16(p + 32, true);
   }
-  if (!best) throw new Error("W tym pliku .zip nie ma pliku .iso.");
+  if (!best) throw new Error("W tym pliku .zip nie ma pliku " + what + ".");
   const h = new DataView(await file.slice(best.at, best.at + 30).arrayBuffer());
   const from = best.at + 30 + h.getUint16(26, true) + h.getUint16(28, true), body = file.slice(from, from + best.packed);
   if (best.how === 0) return body;
-  if (best.how !== 8 || !self.DecompressionStream) throw new Error("Rozpakuj plik .zip w telefonie i wybierz z niego plik .iso.");
+  if (best.how !== 8 || !self.DecompressionStream) throw new Error("Rozpakuj plik .zip w telefonie i wybierz z niego plik " + what + ".");
   return new Response(body.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
 }
 
@@ -221,6 +230,19 @@ async function firmware(file, saved) {
 }
 $("fw").onchange = (e) => e.target.files[0] && firmware(e.target.files[0]);
 db("readonly", (s) => s.get("fw")).then((b) => { if (b && !fwReady) firmware(b, true); }).catch(() => {});
+
+/* ---------- paczka językowa ---------- */
+let hasLanguage = false;
+async function language(file, saved) {
+  try {
+    const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+    const pak = head[0] === 0x50 && head[1] === 0x4b ? await unzip(file, /\.pak$/i, "language.pak") : file;
+    language.pending = saved ? null : pak;
+    worker.postMessage({ type: "language", file: pak });
+  } catch (e) { err(e.message); }
+}
+$("lang").onchange = (e) => e.target.files[0] && language(e.target.files[0]);
+db("readonly", (s) => s.get("lang")).then((b) => { if (b && !hasLanguage) language(b, true); }).catch(() => {});
 
 /* ---------- mapa ---------- */
 const mapKind = () => document.querySelector("[name=map]:checked").value;
@@ -267,8 +289,9 @@ worker.onmessage = ({ data: m }) => {
     if (!$("t-more").hidden) { $("log").textContent = logText; $("log").scrollTop = 1e9; }
   } else if (m.type === "status") {
     st = m.status;
-    if (!booted && st.seconds > 35) { booted = true; turbo(false); }
-    $("what").textContent = st.stopped ? "Zatrzymane: " + st.stopped : !booted ? `Radio wstaje… ${Math.min(99, Math.round(st.seconds / 35 * 100))}%` : st.display < 894 ? "Ekran opuszczony" : "Działa";
+    const need = hasLanguage ? 55 : 35;
+    if (!booted && st.seconds > need) { booted = true; turbo(false); }
+    $("what").textContent = st.stopped ? "Zatrzymane: " + st.stopped : !booted ? `Radio wstaje… ${Math.min(99, Math.round(st.seconds / need * 100))}%` : st.display < 894 ? "Ekran opuszczony" : "Działa";
     $("speed").textContent = `tempo ${Math.round(m.speed)}%`;
     $("ign").textContent = st.ignition ? "Zapłon: włączony" : "Zapłon: wyłączony"; $("ign").classList.toggle("on", st.ignition);
     $("disc").textContent = st.disc ? "Płyta: włożona" : "Płyta: wyjęta"; $("disc").classList.toggle("on", st.disc);
@@ -280,6 +303,10 @@ worker.onmessage = ({ data: m }) => {
     $("varbox").hidden = false; fwReady = true; $("start").disabled = false; err("");
     $("fwinfo").textContent = "Oprogramowanie wczytane. Żeby użyć innego, wybierz inny plik.";
     if (firmware.pending) db("readwrite", (s) => s.put(firmware.pending, "fw")).catch(() => {});
+  } else if (m.type === "language") {
+    hasLanguage = true; err("");
+    $("langinfo").textContent = `Wczytany język: ${m.name === "Polish" ? "polski" : m.name}. Radio przełączy się na niego po starcie.`;
+    if (language.pending) db("readwrite", (s) => s.put(language.pending, "lang")).catch(() => {});
   } else if (m.type === "started") {
     err(""); $("setup").hidden = true; $("radio").hidden = false; scrollTo(0, 0);
   } else if (m.type === "error") { err(m.message); $("what").textContent = m.message; $("start").disabled = !fwReady; }
