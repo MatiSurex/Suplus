@@ -1,0 +1,92 @@
+--- a/src/web.rs
++++ b/src/web.rs
+@@ -215,7 +215,8 @@
+         let car_type = get("cartype").map(|t| t.parse::<u8>().map_err(|_| format!("{} is not a car type", t))).transpose()?;
+         if model == crate::board::Model::Rnse193 {
+             if let Some(t) = car_type.or(drive.as_ref().map(|_| 5)) {
+-                m.set_car_type(t)?;
++                let at = v.module("OSM").map_or(0x2c4c, |osm| Machine::find_coding(&osm.data));
++                m.set_car_type_at(t, at)?;
+             }
+             m.drive = drive;
+         }
+@@ -323,7 +324,8 @@
+ }
+ 
+ /// An event from the page: `key NAME 0|1`, `knob NAME DELTA`,
+-/// `ignition 0|1`, `disc 0|1` or `reset`.
++/// `ignition 0|1`, `disc 0|1`, `drive KMH,TURN`, `place LAT,LON,COURSE`
++/// or `reset`.
+ #[no_mangle]
+ pub extern "C" fn rnse_input(len: u32) -> i32 {
+     let text = heard(len);
+@@ -360,6 +362,23 @@
+             m.atapi().insert_disc(disc);
+             s.note = if s.disc_in { "disc inserted".into() } else { "disc removed".into() };
+         }
++        ["drive", spec] => {
++            // The car's speed and turn from now on; `drive=` at the start
++            // makes the unit count the pulses.
++            match Drive::parse(spec) {
++                Ok(d) => m.drive = Some(d),
++                Err(e) => return fail(e),
++            }
++        }
++        ["place", spec] => match (Gps::parse(spec), m.gps.as_mut()) {
++            (Ok(to), Some((g, _, _))) => {
++                g.lat = to.lat;
++                g.lon = to.lon;
++                g.heading = to.heading;
++            }
++            (Err(e), _) => return fail(e),
++            _ => return fail("no GPS"),
++        },
+         _ => return fail(format!("not an event: {}", text)),
+     }
+     0
+@@ -382,12 +401,13 @@
+     let s = state();
+     let display = s.machine.as_ref().map_or(1023, |m| m.display_pos());
+     let json = format!(
+-        "{{\"what\":{},\"seconds\":{:.2},\"ignition\":{},\"disc\":{},\"display\":{},\"stopped\":{},\"note\":{}}}",
++        "{{\"what\":{},\"seconds\":{:.2},\"ignition\":{},\"disc\":{},\"display\":{},\"gps\":{},\"stopped\":{},\"note\":{}}}",
+         json_str(&s.what),
+         rnse_ms() / 1000.0,
+         s.ignition,
+         s.disc_in,
+         display,
++        s.machine.as_ref().and_then(|m| m.gps.as_ref()).map_or("null".into(), |(g, _, _)| format!("[{:.5},{:.5},{:.0}]", g.lat, g.lon, g.heading)),
+         s.stopped.as_deref().map(json_str).unwrap_or_else(|| "null".into()),
+         json_str(&s.note)
+     );
+--- a/src/machine.rs
++++ b/src/machine.rs
+@@ -779,6 +779,19 @@
+     /// the distance driven from: only type 5 counts the speed pulses on
+     /// timer 2's capture pin.
+     pub fn set_car_type(&mut self, car_type: u8) -> Result<(), String> {
++        self.set_car_type_at(car_type, 0x2c4c)
++    }
++
++    /// Where the OS of a variant keeps the coding, as an offset into the
++    /// battery-backed memory: later builds (software index 0793 for one)
++    /// have the block four bytes earlier.  Found by the address in the code.
++    pub fn find_coding(osm: &[u8]) -> usize {
++        let has = |at: u32| osm.chunks_exact(4).any(|w| w == at.to_be_bytes());
++        if !has(0xb800_2c4c) && has(0xb800_2c48) { 0x2c48 } else { 0x2c4c }
++    }
++
++    /// [`set_car_type`](Self::set_car_type) for a build whose block is at `at`.
++    pub fn set_car_type_at(&mut self, car_type: u8, at: usize) -> Result<(), String> {
+         if self.board.model != crate::board::Model::Rnse193 {
+             return Err("where the 192 keeps its coding is not known".into());
+         }
+@@ -792,7 +805,7 @@
+         let sum: u32 = block[0x0c..0x1c].iter().map(|&b| b as u32).sum();
+         block[8..12].copy_from_slice(&sum.to_be_bytes());
+         block[60..64].copy_from_slice(&0xedcb_a987u32.to_be_bytes());
+-        self.board.nvram[0x2c4c..0x2c8c].copy_from_slice(&block);
++        self.board.nvram[at..at + 64].copy_from_slice(&block);
+         Ok(())
+     }
+ 

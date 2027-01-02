@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emulator RNS-E</title>
+<meta name="claude:search" content="Emulator radia z nawigacją RNS-E na telefon. Uruchamia prawdziwe oprogramowanie radia z pliku ISO wybranego przez użytkownika, z ekranem, pokrętłem i przyciskami dotykowymi. Ma testową mapę Łodzi, symulację jazdy i odsłuch polskich komunikatów nawigacji. Ciemny panel z czerwonym podświetleniem.">
+<style>
+body{color-scheme:dark;margin:0;background:#121011;color:#efe9e7;font:16px/1.5 "Helvetica Neue",Arial,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:8px;background:#2b2627;padding:8px 14px;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:active,button.on{background:#b3201a;color:#fff}
+button:disabled{opacity:.45}
+:focus-visible{outline:2px solid #ff8d80;outline-offset:2px}
+a{color:#ff8d80}
+input[type=text],input[type=search],select{width:100%;min-height:44px;background:#1f1b1c;border:1px solid #5a4f50;border-radius:8px;padding:8px 12px}
+input[type=range]{width:100%;height:44px;accent-color:#e5352b}
+input[type=file]{width:100%;padding:10px 0}
+.hint{color:#b9adab;font-size:14px;margin:4px 0}
+#err{color:#ffb3a9;margin:10px 0;min-height:1.5em}
+
+#setup{max-width:640px;margin:0 auto;padding:22px 16px 40px}
+h1{font-size:34px;line-height:1.05;margin:0 0 10px}
+h2{font-size:19px;margin:26px 0 6px}
+#setup p{margin:6px 0}
+#start{width:100%;min-height:54px;margin-top:22px;background:#c9261f;color:#fff;font-weight:700;font-size:18px}
+.pick label{display:flex;gap:10px;align-items:center;min-height:44px}
+.pick input{width:20px;height:20px;accent-color:#e5352b}
+
+#radio{max-width:1240px;margin:0 auto}
+#top{position:sticky;top:0;z-index:2;background:#121011}
+#screen{display:block;width:100%;aspect-ratio:5/3;background:#000}
+#state{display:flex;justify-content:space-between;gap:10px;padding:4px 12px;font-size:13px;color:#b9adab;font-variant-numeric:tabular-nums}
+nav{display:flex;border-bottom:1px solid #3c3435}
+nav button{flex:1;background:none;border-radius:0;padding:8px 4px;color:#b9adab}
+nav button[aria-selected=true]{color:#fff;box-shadow:inset 0 -3px #e5352b}
+.tab{padding:12px}
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.keys button{padding:6px 2px;color:#ff6b5e;font-weight:700;font-size:14px}
+.keys button:active{color:#fff}
+#panel{display:grid;grid-template-columns:minmax(0,1fr) 168px minmax(0,1fr);grid-template-rows:1fr 1fr;gap:10px;align-items:stretch;margin:12px 0}
+#panel>button{min-height:80px;color:#ff6b5e;font-size:14px;line-height:1.25}
+#knob{grid-column:2;grid-row:1/3;width:168px;height:168px;align-self:center;border-radius:50%;background:#2b2627;border:3px solid #6d5f60;position:relative;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+#dot{position:absolute;inset:0;border-radius:50%}
+#dot::before{content:"";position:absolute;left:50%;top:8px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#ff6b5e}
+#ok{position:absolute;inset:44px;min-height:0;border-radius:50%;background:#1a1617;color:#fff;font-weight:700;padding:0}
+#ok.down{background:#b3201a}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:8px 0}
+.row button{padding:8px 4px}
+#kmh{font-size:40px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.steer button{min-height:72px;font-size:17px}
+#list{list-style:none;margin:8px 0;padding:0}
+#list li{display:flex;gap:8px;border-bottom:1px solid #2f292a}
+#list .play{flex:1;text-align:left;background:none;border-radius:0;padding:10px 4px}
+#list .play:active{background:#b3201a}
+#list .add{flex:none;width:52px;margin:6px 0;font-size:20px;padding:0}
+#line{min-height:48px;padding:10px 12px;background:#1f1b1c;border-radius:8px}
+pre{margin:8px 0;height:300px;overflow:auto;background:#0a0909;padding:10px;border-radius:8px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+footer{color:#b9adab;font-size:13px;margin-top:30px}
+@media(orientation:landscape) and (max-height:700px),(min-width:900px){
+  #radio{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+  #top{align-self:start}
+}
+@media(max-width:359px){#panel{grid-template-columns:minmax(0,1fr) 140px minmax(0,1fr)}#knob{width:140px;height:140px}#ok{inset:36px}}
+</style>
+</head>
+<body>
+<main id="setup">
+  <h1>Emulator RNS-E</h1>
+  <p>Uruchamia prawdziwe oprogramowanie radia w przeglądarce telefonu. Możesz na nim bezpiecznie klikać: nic nie trafia do auta.</p>
+
+  <h2>1. Oprogramowanie radia</h2>
+  <input type="file" id="fw" aria-label="Plik z oprogramowaniem radia">
+  <p class="hint" id="fwinfo">Wybierz plik <b>.iso</b> albo <b>.zip</b> z aktualizacją, np. wersję beta ze strony <a href="https://rnse.pcbbc.co.uk">rnse.pcbbc.co.uk</a>. Plik zostaje w telefonie, strona nigdzie go nie wysyła.</p>
+  <div id="varbox" hidden>
+    <label for="variant">Wersja sprzętu</label>
+    <select id="variant"></select>
+    <p class="hint">Radio z Seata Exeo: VB48.</p>
+  </div>
+
+  <h2>2. Mapa</h2>
+  <div class="pick">
+    <label><input type="radio" name="map" id="map-demo" value="demo" checked> Testowa Łódź z polskim głosem</label>
+    <label><input type="radio" name="map" id="map-own" value="own"> Własna płyta z mapą (.iso)</label>
+    <label><input type="radio" name="map" id="map-none" value="none"> Bez mapy</label>
+  </div>
+  <input type="file" id="nav" aria-label="Plik z mapą" hidden>
+  <p class="hint" id="mapinfo">Mała, zmyślona siatka ulic, tylko do prób.</p>
+  <label for="gps">Miejsce startu</label>
+  <input type="text" id="gps" inputmode="text" autocomplete="off" value="51.7530,19.4560,0">
+  <p class="hint">Szerokość, długość, kierunek w stopniach (0 to północ).</p>
+
+  <button id="start" disabled>Uruchom radio</button>
+  <div id="err" role="alert"></div>
+  <footer>Niezależny, hobbystyczny projekt, niezwiązany z Audi ani Seatem. Emulator: <a href="https://github.com/jroark/rnse">jroark/rnse</a>, John Roark, licencja MIT. Oprogramowanie radia nie jest tu dołączone.</footer>
+</main>
+
+<main id="radio" hidden>
+  <div id="top">
+    <canvas id="screen" width="800" height="480" aria-label="Ekran radia"></canvas>
+    <div id="state"><span id="what">Uruchamianie…</span><span id="speed"></span></div>
+  </div>
+  <div>
+    <nav role="tablist">
+      <button role="tab" data-tab="t-keys" aria-selected="true">Radio</button>
+      <button role="tab" data-tab="t-drive" aria-selected="false">Jazda</button>
+      <button role="tab" data-tab="t-voice" aria-selected="false">Głos</button>
+      <button role="tab" data-tab="t-more" aria-selected="false">Więcej</button>
+    </nav>
+
+    <section class="tab" id="t-keys">
+      <div class="keys" id="keys"></div>
+      <div id="panel">
+        <button data-key="SOFT_TL">lewy<br>górny</button>
+        <div id="knob" aria-label="Pokrętło"><div id="dot"></div><button id="ok">OK</button></div>
+        <button data-key="SOFT_TR">prawy<br>górny</button>
+        <button data-key="SOFT_BL">lewy<br>dolny</button>
+        <button data-key="SOFT_BR">prawy<br>dolny</button>
+      </div>
+      <div class="row">
+        <button id="ccw" aria-label="Pokrętło w lewo">◀ obrót</button>
+        <button data-key="RETURN">RETURN</button>
+        <button id="cw" aria-label="Pokrętło w prawo">obrót ▶</button>
+      </div>
+      <div class="row">
+        <button data-key="PREV" aria-label="Poprzedni">|◀◀</button><button data-key="NEXT" aria-label="Następny">▶▶|</button>
+      </div>
+      <p class="hint">Kręć palcem po obwodzie pokrętła albo stukaj „obrót”. Środek to naciśnięcie.</p>
+    </section>
+
+    <section class="tab" id="t-drive" hidden>
+      <div id="kmh">0 km/h</div>
+      <input type="range" id="v" min="0" max="130" step="5" value="0" aria-label="Prędkość">
+      <div class="row steer"><button id="left">◀ Skręć w lewo</button><button id="right">Skręć w prawo ▶</button></div>
+      <p class="hint">Najpierw ustaw trasę w NAV, potem rusz. Radio potrzebuje kilkuset metrów jazdy, żeby złapać kierunek. Zwolnij przed zakrętem, skręt o 90° trwa 2 sekundy.</p>
+      <div class="row"><button id="turn90l">90° w lewo</button><button id="turn180">Zawróć</button><button id="turn90r">90° w prawo</button></div>
+      <p id="pos" class="hint"></p>
+      <button id="home">Wróć na start</button>
+    </section>
+
+    <section class="tab" id="t-voice" hidden>
+      <p id="vinfo">Wczytuję głos z płyty…</p>
+      <div id="vbox" hidden>
+        <div id="line" aria-live="polite">Dodaj komunikaty znakiem +, żeby usłyszeć całe zdanie.</div>
+        <div class="row"><button id="say">Odtwórz zdanie</button><button id="undo">Cofnij</button><button id="clear">Wyczyść</button></div>
+        <h2>Gotowe zdania</h2>
+        <div id="ready"></div>
+        <h2>Wszystkie komunikaty</h2>
+        <input type="search" id="q" placeholder="Szukaj, np. celu" aria-label="Szukaj komunikatu">
+        <ul id="list"></ul>
+      </div>
+    </section>
+
+    <section class="tab" id="t-more" hidden>
+      <div class="row"><button id="turbo" class="on">Przyspieszenie</button><button id="pause">Pauza</button></div>
+      <p class="hint">Przyspieszenie liczy tak szybko, jak potrafi telefon. Wyłącza się samo po starcie radia.</p>
+      <div class="row"><button id="ign">Zapłon</button><button id="disc">Płyta</button></div>
+      <div class="row"><button id="eject">Otwórz ekran</button><button id="reset">Restart</button></div>
+      <p class="hint" id="note"></p>
+      <h2>Dziennik radia</h2>
+      <pre id="log"></pre>
+      <button id="copy">Kopiuj dziennik</button>
+    </section>
+  </div>
+</main>
+
+<script>
+{
+const $ = (i) => document.getElementById(i);
+const MAP_SIZE = 925696000;                        // pełny rozmiar wbudowanej płyty; reszta to zera
+const worker = new Worker("worker.js");
+const send = (text) => worker.postMessage({ type: "input", text });
+const err = (t) => { $("err").textContent = t; $("note").textContent = t; };
+let fwReady = false, mapBlob = null, st = {}, booted = false, startPos = "";
+
+/* ---------- pamięć telefonu: żeby nie wybierać pliku za każdym razem ---------- */
+const db = (mode, run) => new Promise((ok, no) => {
+  const o = indexedDB.open("rnse", 1);
+  o.onupgradeneeded = () => o.result.createObjectStore("pliki");
+  o.onerror = () => no(o.error);
+  o.onsuccess = () => {
+    const t = o.result.transaction("pliki", mode), r = run(t.objectStore("pliki"));
+    t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error);
+  };
+});
+
+/* ---------- ZIP: wyciąga z niego największy plik .iso lub .kwi ---------- */
+async function unzip(file) {
+  const tailAt = Math.max(0, file.size - 66000), tail = new DataView(await file.slice(tailAt).arrayBuffer());
+  let e = tail.byteLength - 22;
+  while (e >= 0 && tail.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error("Nie umiem otworzyć tego pliku .zip. Rozpakuj go i wybierz plik .iso.");
+  const at = tail.getUint32(e + 16, true), size = tail.getUint32(e + 12, true);
+  const dir = new DataView(await file.slice(at, at + size).arrayBuffer());
+  let best = null;
+  for (let p = 0; p + 46 <= dir.byteLength && dir.getUint32(p, true) === 0x02014b50;) {
+    const n = dir.getUint16(p + 28, true), name = new TextDecoder().decode(new Uint8Array(dir.buffer, p + 46, n));
+    const f = { name, how: dir.getUint16(p + 10, true), packed: dir.getUint32(p + 20, true), full: dir.getUint32(p + 24, true), at: dir.getUint32(p + 42, true) };
+    if (/\.(iso|kwi)$/i.test(name) && (!best || f.full > best.full)) best = f;
+    p += 46 + n + dir.getUint16(p + 30, true) + dir.getUint16(p + 32, true);
+  }
+  if (!best) throw new Error("W tym pliku .zip nie ma pliku .iso.");
+  const h = new DataView(await file.slice(best.at, best.at + 30).arrayBuffer());
+  const from = best.at + 30 + h.getUint16(26, true) + h.getUint16(28, true), body = file.slice(from, from + best.packed);
+  if (best.how === 0) return body;
+  if (best.how !== 8 || !self.DecompressionStream) throw new Error("Rozpakuj plik .zip w telefonie i wybierz z niego plik .iso.");
+  return new Response(body.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+}
+
+async function firmware(file, saved) {
+  fwReady = false; $("start").disabled = true;
+  err("Wczytuję oprogramowanie…");
+  try {
+    const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
+    const iso = head[0] === 0x50 && head[1] === 0x4b ? await unzip(file) : file;
+    firmware.pending = saved ? null : iso;
+    worker.postMessage({ type: "firmware", file: iso });
+  } catch (e) { err(e.message); }
+}
+$("fw").onchange = (e) => e.target.files[0] && firmware(e.target.files[0]);
+db("readonly", (s) => s.get("fw")).then((b) => { if (b && !fwReady) firmware(b, true); }).catch(() => {});
+
+/* ---------- mapa ---------- */
+const mapKind = () => document.querySelector("[name=map]:checked").value;
+for (const r of document.querySelectorAll("[name=map]")) r.onchange = () => {
+  const k = mapKind();
+  $("nav").hidden = k !== "own";
+  $("mapinfo").textContent = { demo: "Mała, zmyślona siatka ulic, tylko do prób.", own: "Plik .iso z programu osm2rnse-pl albo obraz własnej płyty. Ustaw miejsce startu na obszarze tej mapy.", none: "Radio zgłosi brak płyty. Radio, menu i ustawienia działają." }[k];
+};
+try { const g = localStorage.getItem("gps"); if (g) $("gps").value = g; } catch {}
+
+$("start").onclick = async () => {
+  const k = mapKind(), gps = $("gps").value.replace(/\s/g, "");
+  if (!/^-?\d+(\.\d+)?,-?\d+(\.\d+)?(,\d+(\.\d+)?)?$/.test(gps)) return err("Miejsce startu wpisz tak: 51.7530,19.4560,0");
+  if (k === "own" && !$("nav").files[0]) return err("Wybierz plik z mapą albo zaznacz mapę testową.");
+  $("start").disabled = true;
+  try { localStorage.setItem("gps", gps); } catch {}
+  try {
+    let nav = null;
+    if (k === "demo") {
+      err("Pobieram mapę testową (15 MB)…");
+      const a = await fetch("mapa_lodz.json");
+      if (!a.ok) throw new Error("Nie udało się pobrać mapy testowej.");
+      const parts = (await a.json()).map((s) => { const t = atob(s), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; });
+      nav = { blob: new Blob(parts), size: MAP_SIZE };
+    } else if (k === "own") nav = { blob: $("nav").files[0], size: $("nav").files[0].size };
+    mapBlob = nav && nav.blob; startPos = gps.split(",").length < 3 ? gps + ",0" : gps;
+    err("Uruchamiam…");
+    worker.postMessage({ type: "boot", nav, settings: { variant: $("variant").value, gps, drive: "0,0" } });
+    loadVoice();
+  } catch (e) { err(e.message); $("start").disabled = false; }
+};
+
+/* ---------- ekran i stan ---------- */
+const ctx = $("screen").getContext("2d"), euc = new TextDecoder("euc-jp");
+let logText = "";
+const turbo = (on) => { $("turbo").classList.toggle("on", on); worker.postMessage({ type: "turbo", on }); };
+worker.onerror = (e) => err("Nie udało się uruchomić emulatora: " + (e.message || "przeglądarka go zablokowała"));
+worker.onmessage = ({ data: m }) => {
+  if (m.type === "frame") {
+    if ($("screen").width !== m.w || $("screen").height !== m.h) { $("screen").width = m.w; $("screen").height = m.h; }
+    ctx.putImageData(new ImageData(m.pixels, m.w, m.h), 0, 0);
+  } else if (m.type === "log") {
+    logText = (logText + euc.decode(m.bytes, { stream: true })).slice(-60000);
+    if (!$("t-more").hidden) { $("log").textContent = logText; $("log").scrollTop = 1e9; }
+  } else if (m.type === "status") {
+    st = m.status;
+    if (!booted && st.seconds > 35) { booted = true; turbo(false); }
+    $("what").textContent = st.stopped ? "Zatrzymane: " + st.stopped : !booted ? `Radio wstaje… ${Math.min(99, Math.round(st.seconds / 35 * 100))}%` : st.display < 894 ? "Ekran opuszczony" : "Działa";
+    $("speed").textContent = `tempo ${Math.round(m.speed)}%`;
+    $("ign").textContent = st.ignition ? "Zapłon: włączony" : "Zapłon: wyłączony"; $("ign").classList.toggle("on", st.ignition);
+    $("disc").textContent = st.disc ? "Płyta: włożona" : "Płyta: wyjęta"; $("disc").classList.toggle("on", st.disc);
+    if (st.gps) $("pos").textContent = `Pozycja ${st.gps[0].toFixed(5)}, ${st.gps[1].toFixed(5)}, kierunek ${((Math.round(st.gps[2]) % 360) + 360) % 360}°`;
+  } else if (m.type === "variants") {
+    $("variant").replaceChildren(...m.variants.filter((v) => v.model !== "unknown").map((v) => new Option(`${v.name}, oprogramowanie ${v.version}`, v.name)));
+    const want = m.variants.find((v) => v.name === "VB48") || m.variants.find((v) => v.model === "193");
+    if (want) $("variant").value = want.name;
+    $("varbox").hidden = false; fwReady = true; $("start").disabled = false; err("");
+    $("fwinfo").textContent = "Oprogramowanie wczytane. Żeby użyć innego, wybierz inny plik.";
+    if (firmware.pending) db("readwrite", (s) => s.put(firmware.pending, "fw")).catch(() => {});
+  } else if (m.type === "started") {
+    err(""); $("setup").hidden = true; $("radio").hidden = false; scrollTo(0, 0);
+  } else if (m.type === "error") { err(m.message); $("what").textContent = m.message; $("start").disabled = !fwReady; }
+};
+
+for (const b of document.querySelectorAll("nav button")) b.onclick = () => {
+  for (const o of document.querySelectorAll("nav button")) { o.setAttribute("aria-selected", o === b); $(o.dataset.tab).hidden = o !== b; }
+  if (b.dataset.tab === "t-more") { $("log").textContent = logText; $("log").scrollTop = 1e9; }
+};
+
+/* ---------- przyciski ---------- */
+$("keys").innerHTML = ["RADIO", "MEDIA", "NAME", "TEL", "NAV", "INFO", "CAR", "SETUP"].map((k) => `<button data-key="${k}">${k}</button>`).join("");
+const hold = (el, down, up) => {
+  let on = false;
+  const off = () => { if (on) { on = false; up(); } };
+  el.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); try { el.setPointerCapture(e.pointerId); } catch {} on = true; down(); });
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(t, off);
+  el.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); on = true; down(); } });
+  el.addEventListener("keyup", off);
+  el.addEventListener("contextmenu", (e) => e.preventDefault());
+};
+const press = (name) => [() => send(`key ${name} 1`), () => send(`key ${name} 0`)];
+for (const b of document.querySelectorAll("[data-key]")) hold(b, ...press(b.dataset.key));
+const [okDown, okUp] = press("SELECT");
+hold($("ok"), () => { $("ok").classList.add("down"); okDown(); }, () => { $("ok").classList.remove("down"); okUp(); });
+let angle = 0;
+const turn = (d) => { send(`knob main ${d}`); angle += d * 24; $("dot").style.transform = `rotate(${angle}deg)`; };
+$("cw").onclick = () => turn(1); $("ccw").onclick = () => turn(-1);
+{
+  let last = null, sum = 0;
+  const at = (e) => { const b = $("knob").getBoundingClientRect(); return Math.atan2(e.clientY - b.top - b.height / 2, e.clientX - b.left - b.width / 2) * 180 / Math.PI; };
+  $("knob").addEventListener("pointerdown", (e) => { e.preventDefault(); $("knob").setPointerCapture(e.pointerId); last = at(e); sum = 0; });
+  $("knob").addEventListener("pointermove", (e) => {
+    if (last === null) return;
+    const a = at(e); sum += ((a - last + 540) % 360) - 180; last = a;
+    while (Math.abs(sum) >= 24) { const d = Math.sign(sum); sum -= d * 24; turn(d); }
+  });
+  for (const t of ["pointerup", "pointercancel"]) $("knob").addEventListener(t, () => { last = null; });
+  $("knob").addEventListener("wheel", (e) => { e.preventDefault(); turn(e.deltaY > 0 ? 1 : -1); }, { passive: false });
+}
+
+/* ---------- jazda ---------- */
+let bend = 0;
+const drive = () => { const v = +$("v").value; $("kmh").textContent = v + " km/h"; send(`drive ${v},${bend}`); };
+$("v").oninput = drive;
+for (const [id, d] of [["left", -30], ["right", 30]]) hold($(id), () => { bend = d; drive(); }, () => { bend = 0; drive(); });
+// W ruchu auto skręca jak prawdziwe (żyroskop), na postoju tylko obraca się w miejscu.
+const spin = (d) => { if (+$("v").value) send(`spin ${$("v").value} ${d}`); else if (st.gps) send(`place ${st.gps[0]},${st.gps[1]},${((st.gps[2] + d) % 360 + 360) % 360}`); };
+$("turn90l").onclick = () => spin(-90); $("turn90r").onclick = () => spin(90); $("turn180").onclick = () => spin(180);
+$("home").onclick = () => { $("v").value = 0; drive(); send("place " + startPos); };
+
+/* ---------- więcej ---------- */
+$("turbo").onclick = () => turbo(!$("turbo").classList.contains("on"));
+$("pause").onclick = () => { const on = $("pause").classList.toggle("on"); $("pause").textContent = on ? "Wznów" : "Pauza"; worker.postMessage({ type: "pause", on }); };
+$("ign").onclick = () => send("ignition " + (st.ignition ? 0 : 1));
+$("disc").onclick = () => send("disc " + (st.disc ? 0 : 1));
+$("reset").onclick = () => { booted = true; send("reset"); };
+$("eject").onclick = () => { const [d, u] = press("EJECT"); d(); u(); };
+$("copy").onclick = async () => { try { await navigator.clipboard.writeText(logText); $("copy").textContent = "Skopiowane"; } catch { $("copy").textContent = "Zaznacz tekst i skopiuj ręcznie"; } setTimeout(() => { $("copy").textContent = "Kopiuj dziennik"; }, 2000); };
+
+/* ---------- głos: VOICEDAT.KWI, ADPCM 4 bity, 18 900 Hz ---------- */
+const RATE = 18900, clips = new Map(), texts = new Map();
+let voice = null, audio = null, playing = [], line = [];
+const bytes = async (a, n) => new DataView(await mapBlob.slice(a, a + n).arrayBuffer());
+
+async function findVoice() {
+  const pvd = await bytes(16 * 2048, 2048), root = await bytes(pvd.getUint32(158, true) * 2048, pvd.getUint32(166, true));
+  for (let p = 0; p + 33 < root.byteLength;) {
+    const n = root.getUint8(p);
+    if (!n) { p = (Math.floor(p / 2048) + 1) * 2048; continue; }
+    const name = new TextDecoder("latin1").decode(new Uint8Array(root.buffer, p + 33, root.getUint8(p + 32)));
+    if (/^VOICEDAT\.KWI/i.test(name)) return root.getUint32(p + 2, true) * 2048;
+    p += n;
+  }
+  return 0;
+}
+
+async function loadVoice() {
+  if (!mapBlob) { $("vinfo").textContent = "Bez mapy nie ma też głosu nawigacji."; return; }
+  try {
+    voice = await findVoice();
+    if (!voice) throw new Error("Na tej płycie nie ma głosu nawigacji.");
+    const h = await bytes(voice, 34), size = h.getUint32(0) * 2, groups = h.getUint16(4);
+    if (!groups || groups > 32 || size > 4e6 || size < 34) throw new Error("Głos na tej płycie jest spakowany. Odsłuch działa dla płyt zrobionych bez opcji kompresji.");
+    const d = await bytes(voice, size), n = d.getUint16(24), at = d.getUint32(26) * 2;
+    for (let i = 0; i < n; i++) { const p = at + 12 * i; clips.set(d.getUint32(p) & 0xffffff, [d.getUint32(p + 6) * 2, d.getUint16(p + 10) * 2]); }
+    for (const f of await (await fetch("frazy.json")).json()) texts.set(f.id, f.tekst);
+    $("vinfo").textContent = `${clips.size} komunikatów na płycie. Emulator nie odtwarza głosu podczas jazdy, dlatego tu możesz odsłuchać nagrania z płyty tak, jak je dostaje radio.`;
+    $("vbox").hidden = false; ready(); show();
+  } catch (e) { $("vinfo").textContent = e.message; }
+}
+
+function decode(d) {
+  const K0 = [0, 60, 115, 98], K1 = [0, 0, -52, -55], out = new Float32Array(Math.floor(d.length / 128) * 224);
+  let o = 0, a = 0, b = 0;
+  for (let g = 0; g + 128 <= d.length; g += 128) for (let u = 0; u < 8; u++) {
+    const p = d[g + 4 + u], k0 = K0[p >> 4 & 3], k1 = K1[p >> 4 & 3], sh = 12 - (p & 15);
+    for (let r = 0; r < 28; r++) {
+      let s = d[g + 16 + 4 * r + (u >> 1)]; s = u & 1 ? s >> 4 : s & 15; if (s > 7) s -= 16;
+      let v = (s << sh) + ((k0 * a + k1 * b + 32) >> 6);
+      v = v < -32768 ? -32768 : v > 32767 ? 32767 : v;
+      b = a; a = v; out[o++] = v / 32768;
+    }
+  }
+  return out;
+}
+
+async function play(ids) {
+  audio ||= new (self.AudioContext || self.webkitAudioContext)();
+  audio.resume();
+  for (const s of playing) try { s.stop(); } catch {}
+  playing = [];
+  const parts = [];
+  for (const id of ids) if (clips.has(id)) { const [at, n] = clips.get(id); parts.push(decode(new Uint8Array((await bytes(voice + at, n)).buffer))); }
+  let t = audio.currentTime + .05;
+  for (const p of parts) {
+    const b = audio.createBuffer(1, p.length, RATE), s = audio.createBufferSource();
+    b.copyToChannel(p, 0); s.buffer = b; s.connect(audio.destination); s.start(t); t += b.duration; playing.push(s);
+  }
+}
+const name = (id) => texts.get(id) || "komunikat " + id.toString(16);
+const READY = [[0x164003, 0x140002], [0x164005, 0x153020], [0x1C2070], [0x1C2008, 0x1C2020], [0x16400A, 0x1C2077], [0x1C20AB, 0x1C20A9], [0x164069, 0x143001]];
+const ready = () => $("ready").replaceChildren(...READY.filter((r) => r.every((i) => clips.has(i))).map((r) => {
+  const b = document.createElement("button"); b.textContent = r.map(name).join(" "); b.style.cssText = "display:block;width:100%;text-align:left;margin:6px 0"; b.onclick = () => play(r); return b;
+}));
+function show() {
+  const q = $("q").value.trim().toLowerCase(), all = [...clips.keys()].filter((i) => name(i).toLowerCase().includes(q));
+  $("list").replaceChildren(...all.slice(0, 60).map((id) => {
+    const li = document.createElement("li"), p = document.createElement("button"), a = document.createElement("button");
+    p.className = "play"; p.textContent = name(id); p.onclick = () => play([id]);
+    a.className = "add"; a.textContent = "+"; a.setAttribute("aria-label", "Dodaj do zdania: " + name(id)); a.onclick = () => { line.push(id); say(); };
+    li.append(p, a); return li;
+  }));
+  if (all.length > 60) { const li = document.createElement("li"); li.className = "hint"; li.textContent = `Jeszcze ${all.length - 60}. Zawęź wyszukiwaniem.`; $("list").append(li); }
+  if (!all.length) $("list").textContent = "Brak takiego komunikatu.";
+}
+const say = () => { $("line").textContent = line.length ? line.map(name).join(" ") : "Dodaj komunikaty znakiem +, żeby usłyszeć całe zdanie."; };
+$("q").oninput = show;
+$("say").onclick = () => play(line);
+$("undo").onclick = () => { line.pop(); say(); };
+$("clear").onclick = () => { line = []; say(); };
+}
+</script>
+</body>
+</html>
