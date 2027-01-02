@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Większa prędkość na FIS – RNS-E Seat Exeo</title>
+<style>
+:root{--tlo:#f4f4f2;--karta:#fff;--tekst:#1d1f21;--cichy:#62676c;--linia:#d5d7d8;--akcent:#b3201b;--na:#fff;--dobrze:#1c6b3a;--zle:#a11}
+@media(prefers-color-scheme:dark){:root{--tlo:#151618;--karta:#1f2124;--tekst:#e8e8e6;--cichy:#a0a5aa;--linia:#3a3e42;--akcent:#ff6a5e;--na:#1a0a08;--dobrze:#7fd6a0;--zle:#ff8d85}}
+*{box-sizing:border-box}body{margin:0;background:var(--tlo);color:var(--tekst);font:16px/1.5 system-ui,sans-serif}
+main{max-width:700px;margin:auto;padding:24px 16px 64px}h1{font-size:1.4rem;margin:0 0 4px}h2{font-size:1.1rem;margin:0 0 8px}
+section{background:var(--karta);border:1px solid var(--linia);border-radius:8px;padding:16px;margin-top:16px}
+p{margin:0 0 10px}li{margin-bottom:6px}.cichy{color:var(--cichy);font-size:.9rem}.dobrze{color:var(--dobrze)}.zle{color:var(--zle)}
+input{font:inherit;width:100%}a{color:var(--akcent)}
+button{font:inherit;padding:10px 16px;border:0;border-radius:6px;background:var(--akcent);color:var(--na);cursor:pointer}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--akcent);outline-offset:2px}#wynik{white-space:pre-line;margin-top:10px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>Większa prędkość na FIS</h1>
+<p class="cichy">RNS-E z Seata Exeo (Media System E, VB48), oprogramowanie pcbbc BETA V3 (0793), kolorowy FIS.</p>
+<section>
+<h2>Obraz płyty</h2>
+<p>Pobierz BETA V3 ze strony <a href="https://rnse.pcbbc.co.uk/eu-beta.php">rnse.pcbbc.co.uk</a>, rozpakuj ZIP i wybierz plik <b>RNSE_EU_FW_0313_0743_BETA_3.iso</b>. Plik zostaje na tym komputerze.</p>
+<input type="file" id="plik" accept=".iso" aria-label="Obraz ISO">
+<div id="wynik" role="status"></div>
+<p style="margin-top:12px"><button id="zapisz" disabled>Zapisz zmieniony obraz</button></p>
+</section>
+<section>
+<h2>Zanim nagrasz płytę</h2>
+<ul>
+<li class="zle">Tej zmiany nikt jeszcze nie sprawdził w aucie. Nieudana aktualizacja może unieruchomić radio.</li>
+<li>Najpierw wgraj niezmienioną wersję i sprawdź, czy prędkość w ogóle pojawia się na FIS.</li>
+<li>Przygotuj kod PIN radia i płytę z oryginalną wersją.</li>
+<li>Zmiana działa tylko w części dla Seata. Radia Audi dostaną z tej płyty wersję bez zmian.</li>
+</ul>
+</section>
+</main>
+<script>
+"use strict";
+// Polozenia w obrazie ISO. Modul .OS dla VB48: naglowek z dlugoscia i suma slow 32-bitowych (big endian) od 0x7C.
+const ROZMIAR=83361792, MODUL=0x4549000, STYL=0x47FDDA7, STARY=0x2C, NOWY=0x28;
+const WZOR=[0x71,0x01,0x0C,0x14,0x70,0x01,0xE1,STARY,0x0C,0x14,0x70,0x01,0xE1,0x70,0x0C,0x14];
+const $=i=>document.getElementById(i);let obraz=null;
+const h=n=>"0x"+(n>>>0).toString(16).toUpperCase();
+function suma(b,w){const L=w.getUint32(MODUL+0x74)&~3;let s=0;for(let a=0x7C;a<L;a+=4)s=(s+w.getUint32(MODUL+a))>>>0;return s;}
+function popraw(b){
+  if(b.length!==ROZMIAR)throw Error(`Plik ma ${b.length} bajtów zamiast ${ROZMIAR}. To nie jest obraz BETA V3.`);
+  const w=new DataView(b.buffer,b.byteOffset,b.length),znak=String.fromCharCode(...b.subarray(MODUL,MODUL+14));
+  if(znak!==".OS \r\nVB48105D")throw Error("Nie ma tu modułu VB48105D. To inna wersja oprogramowania.");
+  const p=b.subarray(STYL-7,STYL+9);
+  if(p[7]===NOWY)throw Error("Ten obraz jest już zmieniony.");
+  if(!WZOR.every((x,i)=>p[i]===x))throw Error("Kod rysujący prędkość wygląda inaczej niż powinien. Nic nie zmieniam.");
+  const przed=w.getUint32(MODUL+0x78);
+  if(suma(b,w)!==przed)throw Error("Suma kontrolna się nie zgadza. Plik jest uszkodzony, pobierz go ponownie.");
+  b[STYL]=NOWY;const po=suma(b,w);w.setUint32(MODUL+0x78,po);
+  return `Gotowe. Suma kontrolna oryginału była poprawna.\nStyl czcionki: ${h(STARY)} → ${h(NOWY)}\nSuma kontrolna: ${h(przed)} → ${h(po)}`;
+}
+$("plik").onchange=async e=>{
+  const f=e.target.files[0];obraz=null;$("zapisz").disabled=true;if(!f)return;
+  const o=$("wynik");o.className="";o.textContent="Sprawdzam…";
+  try{const b=new Uint8Array(await f.arrayBuffer());o.textContent=popraw(b);o.className="dobrze";obraz=b;$("zapisz").disabled=false;}
+  catch(x){o.textContent=x.message;o.className="zle";}
+};
+$("zapisz").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([obraz],{type:"application/octet-stream"}));a.download="RNSE_0793_BETA_3_wieksza_predkosc.iso";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);};
+</script>
+</body>
+</html>
